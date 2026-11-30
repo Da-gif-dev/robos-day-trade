@@ -10,11 +10,12 @@ O comando `research` testa três hipóteses compradas, com uma posição por vez
 | Execução | Envia a intenção à corretora local na próxima abertura elegível. Deduplica ordens em memória, aplica spread, slippage, corretagem e encerra a posição até o fim da sessão. |
 | Auditoria | Apura lucro líquido por sessão e operação, taxa de acerto, payoff, fator de lucro, drawdown, exposição, custos e motivos de rejeição. |
 | Avaliação | Compara configurações, congela a candidata, mede robustez em períodos seguintes e emite o resultado dos critérios. |
+| Monte Carlo | Reamostra blocos da validação em processos locais e compara a faixa desfavorável de cada candidata com caixa. |
 
 ## Como reproduzir
 
 ```powershell
-daytrade-bot research --demo --sessions 120 --seed 42 --verify-seed 57 --verify-seed 83 --details --report reports/validacao.json
+daytrade-bot research --demo --sessions 120 --seed 42 --simulations 4096 --workers 4 --verify-seed 57 --verify-seed 83 --details --report reports/validacao.json
 ```
 
 Use um nome novo para cada relatório. As séries sintéticas incluem dias com tendência de alta, tendência de baixa, reversão à média e maior volatilidade. As sementes extras repetem a configuração congelada sem nova seleção.
@@ -28,14 +29,25 @@ O CSV deve conter `timestamp,open,high,low,close,volume`. O timestamp marca a ab
 ## Critérios de avaliação
 
 1. Teste 27 combinações de famílias, janelas e stops. Use três rodadas cronológicas com treino expansivo e validação nos blocos seguintes.
-2. Selecione a configuração congelada pela média de retorno líquido menos 0,75 vezes o drawdown nas três janelas de validação. Os resultados do walk-forward também mostram o desempenho da candidata escolhida a cada rodada usando exclusivamente o treino anterior.
-3. Use os últimos 20% das sessões, com mínimo de 15, como teste final. Compare com ficar sem posição, dobre os custos e acrescente um candle de atraso às ordens de sinais no teste de estresse.
-4. Verifique lucro líquido positivo nos dois cenários, no mínimo 30 trades em cada um, fator de lucro a partir de 1,10, drawdown de até 3%, lucro em duas das três janelas e em pelo menos metade dos parâmetros vizinhos. Exija também limite inferior positivo no intervalo empírico por blocos de sessões sob estresse.
+2. Reproduza cada janela de validação com custos base e estresse. No estresse, dobre os custos e acrescente um candle de atraso às ordens de sinais. O walk-forward também mostra a candidata escolhida em cada rodada usando somente o treino anterior.
+3. Reamostre P&L diário em blocos de 3, 5 ou 10 sessões dentro de cada janela, reduzindo o tamanho do bloco quando necessário. Use as mesmas datas sorteadas para todas as candidatas e ambos os perfis. Em cada cenário, pegue a menor pontuação de retorno líquido menos 0,75 vezes o drawdown de fechamento. Ordene pelo percentil 5 dessa distribuição. Caixa vence quando a melhor pontuação ativa for zero ou negativa.
+4. Congele a melhor candidata ativa e use os últimos 20% das sessões, com mínimo de 15, como teste final. Se caixa vencer, esse teste da candidata é marcado como diagnóstico. Para avançar, exija seleção ativa, lucro líquido positivo nos dois perfis, no mínimo 30 trades em cada um, fator de lucro a partir de 1,10, drawdown de até 3%, lucro em duas das três janelas e em pelo menos metade dos parâmetros vizinhos. Exija também limite inferior positivo no intervalo empírico por blocos de sessões sob estresse.
 5. Um CSV histórico que passe recebe `review_for_external_paper`. Séries sintéticas recebem `research_only`. O relatório registra `live_ready: false`.
 
-Os critérios são escolhas de engenharia para esta primeira rodada. Guarde o relatório original e use um novo lote cronológico se mudar regras após ver o teste final.
+Os 4.096 cenários padrão rodam em lotes de 256. A semente `--mc-seed` e o índice do cenário tornam a classificação reproduzível com um ou vários processos. Os cenários reamostram P&L diário já calculado pelo replay e preservam trechos consecutivos. A frequência de perda é a fração das reamostragens e o drawdown simulado usa fechamentos diários. Os cenários compartilham a mesma amostra de validação. Guarde o relatório original e use um novo lote cronológico se mudar regras após ver o teste final. [Pesquisa sobre sobreajuste em backtests](https://escholarship.org/content/qt4hn4t174/qt4hn4t174.pdf) e [pesquisa sobre bootstrap para séries dependentes](https://users.ssc.wisc.edu/~behansen/718/Politis%20Romano.pdf).
 
-## Resultado da primeira rodada
+## Resultado com Monte Carlo
+
+A rodada com semente 42 para os dados e 991 para o Monte Carlo comparou as 27 candidatas em 4.096 cenários com quatro processos. A candidata escolhida na validação foi rompimento de 16 candles com stop de 0,30%. Seu percentil 5 na pontuação ajustada a risco foi +1,09 para a validação reamostrada, acima da posição em caixa.
+
+| Teste reservado sintético | Operações | Retorno líquido | Drawdown máximo | Fator de lucro |
+|---|---:|---:|---:|---:|
+| Base | 35 | +2,40% | 0,51% | 2,18 |
+| Estresse | 35 | +0,27% | 0,86% | 1,09 |
+
+O teste reservado abrangeu 24 sessões. Sob estresse, o fator de lucro ficou abaixo de 1,10 e o intervalo empírico de 95% para o P&L médio por sessão foi de −13,56 a +20,05 unidades monetárias. A configuração ficou em pesquisa. As réplicas sintéticas 57 e 83 usaram a configuração congelada e tiveram retorno sob estresse de +11,69% e +12,05% em 120 sessões cada. Elas compartilham o mesmo gerador de regimes.
+
+## Resultado anterior ao agente Monte Carlo
 
 A semente 42 gerou 120 sessões. A configuração selecionada foi rompimento com janela de 11 candles e stop de 0,30%. O período reservado foi de 15 de maio a 17 de junho de 2024 no calendário sintético.
 

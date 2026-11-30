@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from statistics import fmean
@@ -103,6 +104,8 @@ class ReplayEngine:
 
     def run(self, sessions: Sequence[Session]) -> AuditAgent:
         for session in sessions:
+            if self.audit.sessions and session.day <= self.audit.sessions[-1].day:
+                raise ValueError("sessão repetida ou fora de ordem no replay")
             self._run_session(session)
         return self.audit
 
@@ -110,6 +113,7 @@ class ReplayEngine:
         broker = self.execution.broker
         starting_cash = broker.cash
         starting_fills = len(broker.fills)
+        starting_trades = len(self.audit.trades)
         open_trade: OpenTrade | None = None
         pending: PendingSignal | None = None
         halted = False
@@ -124,7 +128,6 @@ class ReplayEngine:
             due = pending if pending and pending.due == index else None
             if due is not None:
                 pending = None
-            exposed = open_trade is not None
 
             if open_trade is not None:
                 reason = None
@@ -153,8 +156,8 @@ class ReplayEngine:
                         if order.stop_loss is None:
                             raise RuntimeError("entrada sem stop")
                         open_trade = OpenTrade(fill, order.stop_loss)
-                        exposed = True
 
+            exposed = open_trade is not None
             if open_trade is not None and bar.low <= open_trade.stop:
                 self._close(session, index, open_trade, open_trade.stop, bar.timestamp, "stop_intrabar")
                 open_trade = None
@@ -179,7 +182,10 @@ class ReplayEngine:
 
         if broker.position_quantity(self.symbol) != 0:
             raise RuntimeError("posição aberta após o encerramento")
-        self.audit.sessions.append(SessionAudit(session.day, broker.cash - starting_cash, broker.cash, halted))
+        net_pnl = math.fsum(trade.net_pnl for trade in self.audit.trades[starting_trades:])
+        if not math.isclose(broker.cash, starting_cash + net_pnl, rel_tol=0, abs_tol=1e-3):
+            raise RuntimeError("fluxo de caixa e operações divergiram no replay")
+        self.audit.sessions.append(SessionAudit(session.day, net_pnl, broker.cash, halted))
 
     def _close(
         self, session: Session, index: int, trade: OpenTrade,

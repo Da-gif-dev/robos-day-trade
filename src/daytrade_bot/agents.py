@@ -73,8 +73,8 @@ class Guardrails:
     def __post_init__(self) -> None:
         limits = (self.initial_cash, self.risk_per_trade, self.max_daily_loss,
                   self.max_notional, self.max_entry_gap_bps)
-        if not all(math.isfinite(value) and value > 0 for value in limits):
-            raise ValueError("limites de risco devem ser positivos e finitos")
+        if not all(0 < value <= 1e12 for value in limits):
+            raise ValueError("limites de risco devem ser positivos e de até 1 trilhão de unidades")
         if self.max_qty < 1 or self.max_orders < 2:
             raise ValueError("quantidade mínima 1 e orçamento mínimo de 2 ordens")
 
@@ -121,6 +121,12 @@ class RiskAgent:
         self, price: float, reference: float, stop_pct: float, cash: float,
         daily_pnl: float, orders: int,
     ) -> tuple[OrderIntent | None, str]:
+        if not all(0 < value <= 1e9 for value in (price, reference)) or not 0 < stop_pct < 1:
+            return None, "invalid_entry_price_or_stop"
+        if not math.isfinite(daily_pnl) or not math.isfinite(cash) or cash <= 0 or orders < 0:
+            return None, "invalid_account_state"
+        if daily_pnl <= -self.rules.max_daily_loss:
+            return None, "daily_loss_limit_reached"
         if orders + 2 > self.rules.max_orders:
             return None, "exit_order_reserved"
         if abs(price / reference - 1) * 10_000 > self.rules.max_entry_gap_bps:
@@ -147,6 +153,7 @@ class ExecutionAgent:
 
     def __init__(self, symbol: str, rules: Guardrails, costs: Friction) -> None:
         self.symbol = symbol
+        self.costs = costs
         self.broker = PaperBroker(rules.initial_cash, costs.impact * 10_000, costs.fee_bps)
         self._fills: dict[str, tuple[OrderIntent, float, datetime, Fill]] = {}
 
@@ -158,6 +165,21 @@ class ExecutionAgent:
             if previous[:3] != (order, price, timestamp):
                 raise ValueError("ordem divergente com a mesma chave")
             return previous[3]
+        if not math.isfinite(price) or price <= 0 or timestamp.utcoffset() is None:
+            raise ValueError("cotação ou horário de execução inválido")
+        if not math.isfinite(order.quantity) or order.quantity <= 0:
+            raise ValueError("quantidade inválida para execução simulada")
+        position = self.broker.position_quantity(order.symbol)
+        if order.side is Side.BUY:
+            stop = order.stop_loss
+            if position != 0 or stop is None or not 0 < stop < price:
+                raise ValueError("entrada exige posição zerada e stop válido")
+            adjusted = self.costs.adjusted_price(price, Side.BUY)
+            debit = adjusted * order.quantity * (1 + self.costs.fee_bps / 10_000)
+            if debit > self.broker.cash and not math.isclose(debit, self.broker.cash, rel_tol=0, abs_tol=1e-9):
+                raise ValueError("saldo insuficiente em execução simulada")
+        elif order.side is not Side.SELL or order.quantity > position:
+            raise ValueError("saída excede posição simulada")
         self.broker.update_price(self.symbol, price)
         fill = self.broker.submit(order, timestamp)
         self._fills[event_id] = (order, price, timestamp, fill)

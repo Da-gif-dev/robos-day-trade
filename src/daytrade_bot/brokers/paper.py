@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 
 from ..domain import Fill, OrderIntent, Position, Side
@@ -9,6 +10,10 @@ class PaperBroker:
     """Simulador determinístico de preenchimento imediato; não acessa rede."""
 
     def __init__(self, initial_cash: float = 100_000.0, slippage_bps: float = 2.0, fee_bps: float = 1.0) -> None:
+        if not math.isfinite(initial_cash) or initial_cash <= 0:
+            raise ValueError("saldo inicial deve ser positivo e finito")
+        if not 0 <= slippage_bps < 10_000 or not 0 <= fee_bps < 10_000:
+            raise ValueError("custos da corretora fora do intervalo aceito")
         self.cash = initial_cash
         self.slippage_bps = slippage_bps
         self.fee_bps = fee_bps
@@ -18,14 +23,17 @@ class PaperBroker:
         self.realized_pnl = 0.0
 
     def update_price(self, symbol: str, price: float) -> None:
-        if price <= 0:
-            raise ValueError("preço deve ser positivo")
+        if not math.isfinite(price) or price <= 0:
+            raise ValueError("preço deve ser positivo e finito")
         self.prices[symbol] = price
 
     def position_quantity(self, symbol: str) -> float:
         return self.positions.get(symbol, Position(symbol)).quantity
 
     def submit(self, order: OrderIntent, timestamp: datetime | None = None) -> Fill:
+        valid_side = order.side is Side.BUY or order.side is Side.SELL
+        if not valid_side or not math.isfinite(order.quantity) or order.quantity <= 0:
+            raise ValueError("ordem simulada inválida")
         market = self.prices.get(order.symbol)
         if market is None:
             raise ValueError(f"sem preço para {order.symbol}")
@@ -33,6 +41,8 @@ class PaperBroker:
         price = market * (1.0 + direction * self.slippage_bps / 10_000.0)
         notional = price * order.quantity
         fee = notional * self.fee_bps / 10_000.0
+        if not math.isfinite(notional + fee):
+            raise ValueError("valor financeiro fora do intervalo aceito")
         position = self.positions.setdefault(order.symbol, Position(order.symbol))
         previous_qty = position.quantity
         signed_qty = direction * order.quantity

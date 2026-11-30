@@ -1,6 +1,6 @@
 # Robôs Day Trade
 
-O laboratório multiagente calibra sinais de tendência, rompimento e reversão e testa a configuração congelada fora da amostra. Consulte [os papéis e as skills](AGENTS.md) e [o protocolo de validação](docs/RESEARCH.md).
+O laboratório calibra sinais de tendência, rompimento e reversão. O agente Monte Carlo compara 4.096 cenários por padrão e pode escolher ficar sem posição. Consulte [os papéis e as skills](AGENTS.md), [o protocolo de validação](docs/RESEARCH.md) e [os controles de segurança](docs/SECURITY.md).
 
 Base profissional e segura para pesquisar estratégias, executar backtests e operar em ambiente simulado. O projeto **não envia ordens reais** nesta versão.
 
@@ -21,7 +21,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -e .
 daytrade-bot backtest --csv examples/sample_prices.csv --symbol TESTE --fast 3 --slow 5
-daytrade-bot research --demo --verify-seed 57 --verify-seed 83 --report reports/demo.json
+daytrade-bot research --demo --simulations 4096 --workers 4 --verify-seed 57 --verify-seed 83 --report reports/demo.json
 python -m unittest discover -s tests -v
 ```
 

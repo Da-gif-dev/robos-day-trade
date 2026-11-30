@@ -20,7 +20,7 @@ class SmaCrossover:
     def generate(self, candles: list[Candle], current_position: float) -> OrderIntent | None:
         if len(candles) < self.slow + 1:
             return None
-        closes = [c.close for c in candles]
+        closes = [c.close for c in candles[-self.slow - 1:]]
         fast_prev = sum(closes[-self.fast - 1 : -1]) / self.fast
         slow_prev = sum(closes[-self.slow - 1 : -1]) / self.slow
         fast_now = sum(closes[-self.fast :]) / self.fast

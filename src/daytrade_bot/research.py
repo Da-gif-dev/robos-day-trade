@@ -7,6 +7,7 @@ from typing import Sequence
 
 from .agents import Family, Friction, Guardrails, StrategySpec
 from .market_data import Session, SessionSpec
+from .monte_carlo import BLOCK_LENGTHS, CandidatePath, MonteCarloAgent, MonteCarloConfig
 from .replay import AuditAgent, Metrics, ReplayEngine
 
 FAMILIES: tuple[Family, ...] = ("trend", "breakout", "reversion")
@@ -50,11 +51,15 @@ def bootstrap_mean_interval(pnl: Sequence[float], seed: int = 731) -> tuple[floa
 
 
 class EvaluationAgent:
-    def __init__(self, symbol: str, session: SessionSpec, rules: Guardrails, costs: Friction) -> None:
+    def __init__(
+        self, symbol: str, session: SessionSpec, rules: Guardrails, costs: Friction,
+        simulation: MonteCarloConfig = MonteCarloConfig(),
+    ) -> None:
         self.symbol = symbol
         self.session = session
         self.rules = rules
         self.costs = costs
+        self.simulation = simulation
 
     def run(self, spec: StrategySpec, sessions: Sequence[Session], costs: Friction) -> AuditAgent:
         return ReplayEngine(self.symbol, spec, self.rules, costs, self.session.step_minutes).run(sessions)
@@ -89,6 +94,10 @@ class EvaluationAgent:
         boundaries = [warmup + (cutoff - warmup) * index // FOLD_COUNT for index in range(FOLD_COUNT + 1)]
         folds = list(zip(boundaries[:-1], boundaries[1:]))
         validation = {spec: [] for spec in candidates}
+        base_paths: dict[StrategySpec, list[float]] = {spec: [] for spec in candidates}
+        stress_paths: dict[StrategySpec, list[float]] = {spec: [] for spec in candidates}
+        stress_costs = self.costs.stressed()
+        scale = 100 / self.rules.initial_cash
         walk_forward = []
 
         for start, end in folds:
@@ -100,17 +109,24 @@ class EvaluationAgent:
             ]
             selected = max(training_results, key=lambda item: item.score)
             for spec in candidates:
-                validation[spec].append(self.run(spec, window, self.costs).metrics())
+                base = self.run(spec, window, self.costs)
+                stress = self.run(spec, window, stress_costs)
+                validation[spec].append(base.metrics())
+                base_paths[spec].extend(day.net_pnl * scale for day in base.sessions)
+                stress_paths[spec].extend(day.net_pnl * scale for day in stress.sessions)
             walk_forward.append({
                 "training": period(training), "validation": period(window),
                 "strategy": selected.spec.key, "validation_metrics": asdict(validation[selected.spec][-1]),
             })
 
-        ranking = sorted(
-            (CandidateResult(spec, tuple(metrics)) for spec, metrics in validation.items()),
-            key=lambda item: item.score, reverse=True,
+        path_ranking = MonteCarloAgent(self.simulation).rank(
+            [CandidatePath(spec.key, tuple(base_paths[spec]), tuple(stress_paths[spec])) for spec in candidates],
+            tuple(end - start for start, end in folds),
         )
+        results = {spec.key: CandidateResult(spec, tuple(validation[spec])) for spec in candidates}
+        ranking = [results[item.key] for item in path_ranking]
         winner = ranking[0]
+        active_selected = path_ranking[0].score_p05 > 0
         neighbors = [
             entry for entry in ranking
             if entry.spec.family == winner.spec.family
@@ -121,13 +137,13 @@ class EvaluationAgent:
         )
         holdout = sessions[cutoff:]
         base = self.run(winner.spec, holdout, self.costs)
-        stress_costs = self.costs.stressed()
         stress = self.run(winner.spec, holdout, stress_costs)
         base_report = self._describe(base, details)
         stress_report = self._describe(stress, details)
         base_metrics = base.metrics()
         stress_metrics = stress.metrics()
         gates = {
+            "monte_carlo_beats_no_trade": active_selected,
             "base_and_stress_at_least_30_trades": min(base_metrics.trades, stress_metrics.trades) >= 30,
             "base_and_stress_positive_net_pnl": min(base_metrics.net_pnl, stress_metrics.net_pnl) > 0,
             "base_and_stress_profit_factor_at_least_1_1": min(
@@ -153,14 +169,26 @@ class EvaluationAgent:
             },
             "risk": asdict(self.rules),
             "walk_forward": walk_forward,
+            "selection": {
+                "decision": "active_candidate" if active_selected else "flat",
+                "selected_strategy": asdict(winner.spec) if active_selected else None,
+                "cash_score": 0,
+                "simulation": asdict(self.simulation),
+                "block_lengths": BLOCK_LENGTHS,
+                "candidate_count": len(candidates),
+                "rule": "p05_of_worst_cost_profile_return_minus_0_75_drawdown",
+            },
             "ranking": [
-                {"strategy": asdict(entry.spec), "score": entry.score, "positive_folds": entry.profitable_folds}
-                for entry in ranking
+                {"strategy": asdict(entry.spec), "score": result.score_p05,
+                 "validation_score": entry.score, "positive_folds": entry.profitable_folds,
+                 "monte_carlo": asdict(result)}
+                for entry, result in zip(ranking, path_ranking)
             ],
             "frozen_strategy": asdict(winner.spec),
             "sensitivity": {"positive_neighbors": neighbors_positive, "neighbors_tested": len(neighbors)},
             "holdout": {
                 "period": period(holdout),
+                "diagnostic_only": not active_selected,
                 "flat_benchmark_net_return_pct": 0,
                 "base": {"costs": asdict(self.costs), **base_report},
                 "stress": {"costs": asdict(stress_costs), **stress_report},

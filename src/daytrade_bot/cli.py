@@ -2,33 +2,26 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
+import re
+import unicodedata
 from dataclasses import asdict
-from datetime import datetime, time
+from datetime import time
 from pathlib import Path
 
 from .agents import Friction, Guardrails, StrategySpec
 from .brokers.paper import PaperBroker
 from .domain import Candle
 from .engine import BacktestEngine
-from .market_data import MarketDataAgent, SessionSpec, synthetic_candles
+from .market_data import MarketDataAgent, SessionSpec, read_candle_csv, synthetic_candles
+from .monte_carlo import MonteCarloConfig
 from .research import EvaluationAgent, MIN_SESSIONS, period
 from .risk import RiskManager, RiskPolicy
 from .strategies.sma_crossover import SmaCrossover
 
 
 def load_candles(path: Path) -> list[Candle]:
-    candles: list[Candle] = []
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            candles.append(Candle(
-                timestamp=datetime.fromisoformat(row["timestamp"]),
-                open=float(row["open"]), high=float(row["high"]),
-                low=float(row["low"]), close=float(row["close"]),
-                volume=float(row.get("volume") or 0),
-            ))
-    return candles
+    return read_candle_csv(path, strict_schema=False)[0]
 
 
 def run_backtest(args: argparse.Namespace) -> int:
@@ -48,7 +41,15 @@ def run_backtest(args: argparse.Namespace) -> int:
     return 0
 
 
+def provenance_label(value: str) -> str:
+    value = value.strip()
+    if not 1 <= len(value) <= 200 or any(unicodedata.category(char).startswith("C") for char in value):
+        raise ValueError("rótulo de proveniência inválido")
+    return value
+
+
 def run_research(args: argparse.Namespace) -> int:
+    simulation = MonteCarloConfig(args.simulations, args.workers, args.mc_seed)
     session = SessionSpec(args.session_start, args.session_end, args.interval, args.utc_offset_minutes)
     rules = Guardrails(
         initial_cash=args.initial_cash, risk_per_trade=args.risk_per_trade,
@@ -56,32 +57,32 @@ def run_research(args: argparse.Namespace) -> int:
         max_qty=args.max_qty, max_orders=args.max_orders,
     )
     costs = Friction(args.fee_bps, args.spread_bps, args.slippage_bps, args.extra_delay)
+    verify_seeds = list(dict.fromkeys(args.verify_seed))
+    if len(verify_seeds) > 8 or args.seed in verify_seeds:
+        raise ValueError("use até oito sementes de verificação diferentes de --seed")
+    symbol = args.symbol or "SIM"
+    if not re.fullmatch(r"[A-Za-z0-9.^:_/-]{1,32}", symbol):
+        raise ValueError("símbolo inválido")
     if args.demo:
         if not MIN_SESSIONS <= args.sessions <= 1_000:
             raise ValueError("a demonstração aceita entre 60 e 1.000 sessões")
         candles = synthetic_candles(session, args.sessions, args.seed)
         provenance = {"kind": "synthetic", "source": "local_scenarios", "seed": args.seed}
-        symbol = args.symbol or "SIM"
     else:
         if args.verify_seed:
             raise ValueError("--verify-seed exige --demo")
         if not args.symbol or not args.source or not args.price_basis:
             raise ValueError("informe --symbol, --source e --price-basis para CSV histórico")
-        candles = load_candles(args.csv)
-        with args.csv.open("rb") as handle:
-            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        candles, digest = read_candle_csv(args.csv)
         provenance = {
-            "kind": "historical_csv", "source": args.source, "price_basis": args.price_basis,
+            "kind": "historical_csv", "source": provenance_label(args.source),
+            "price_basis": provenance_label(args.price_basis),
             "sha256": digest,
         }
-        symbol = args.symbol
 
     data_agent = MarketDataAgent(session)
     sessions = data_agent.prepare(candles)
-    evaluator = EvaluationAgent(symbol, session, rules, costs)
-    verify_seeds = list(dict.fromkeys(args.verify_seed))
-    if args.seed in verify_seeds:
-        raise ValueError("--verify-seed deve usar sementes diferentes de --seed")
+    evaluator = EvaluationAgent(symbol, session, rules, costs, simulation)
     report = evaluator.evaluate(sessions, provenance, args.details)
     if verify_seeds:
         spec = StrategySpec(**report["frozen_strategy"])
@@ -102,7 +103,9 @@ def run_research(args: argparse.Namespace) -> int:
             handle.write(payload + "\n")
         holdout = report["holdout"]
         print(json.dumps({
-            "report": str(args.report), "strategy": report["frozen_strategy"],
+            "report": str(args.report), "diagnostic_candidate": report["frozen_strategy"],
+            "selection": report["selection"],
+            "best_monte_carlo_result": report["ranking"][0]["monte_carlo"],
             "period": holdout["period"], "base": holdout["base"]["metrics"],
             "stress": holdout["stress"]["metrics"], "gates": report["gates"],
             "replications": report.get("synthetic_replications_without_retuning", []),
@@ -140,6 +143,9 @@ def build_parser() -> argparse.ArgumentParser:
     research.add_argument("--price-basis", help="ajustes ou política de formação do preço")
     research.add_argument("--sessions", type=int, default=120)
     research.add_argument("--seed", type=int, default=42)
+    research.add_argument("--simulations", type=int, default=4_096, help="reamostragens Monte Carlo")
+    research.add_argument("--workers", type=int, default=4, help="processos locais de simulação")
+    research.add_argument("--mc-seed", type=int, default=991, help="semente das reamostragens")
     research.add_argument("--verify-seed", type=int, action="append", default=[],
                           help="reaplica a configuração congelada em outra série sintética")
     research.add_argument("--interval", type=int, default=1)
@@ -165,11 +171,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
-    if args.command != "research":
-        return args.func(args)
     try:
         return args.func(args)
-    except (KeyError, OSError, ValueError) as error:
+    except (csv.Error, OSError, ValueError) as error:
         parser.error(str(error))
 
 
