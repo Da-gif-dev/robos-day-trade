@@ -1,0 +1,18 @@
+[runtime]
+mode = "paper"
+live_trading_enabled = false
+
+[risk]
+allowed_symbols = ["TESTE"]
+max_position_qty = 100
+max_notional_per_order = 10000.0
+max_daily_loss = 500.0
+max_open_positions = 2
+max_orders_per_day = 20
+require_stop_loss = true
+allow_short = false
+
+[paper]
+initial_cash = 100000.0
+slippage_bps = 2.0
+fee_bps = 1.0

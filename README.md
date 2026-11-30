@@ -1,0 +1,31 @@
+# Robôs Day Trade
+
+Base profissional e segura para pesquisar estratégias, executar backtests e operar em ambiente simulado. O projeto **não envia ordens reais** nesta versão.
+
+## O que já funciona
+
+- leitura de candles OHLCV em CSV;
+- estratégia de cruzamento de médias como exemplo verificável, não como recomendação;
+- corretora simulada com slippage e custos;
+- limites pré-ordem: quantidade, financeiro, perda diária, símbolos e stop;
+- trilha de ordens aceitas/rejeitadas;
+- testes automatizados e CI no GitHub;
+- skills do Codex para análise de mercado e execução segura.
+
+## Rodar localmente
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -e .
+daytrade-bot backtest --csv examples/sample_prices.csv --symbol TESTE --fast 3 --slow 5
+python -m unittest discover -s tests -v
+```
+
+Se o comando `python` não existir no PATH, selecione um runtime Python 3.11+ no Codex ou instale-o pelo site oficial.
+
+## Barreiras para dinheiro real
+
+O repositório contém somente `PaperBroker`. Um adaptador real só deve ser adicionado depois de definir corretora, mercado, instrumentos, conta demo, limites de perda, horários e procedimento de desligamento. Consulte [docs/RISK_POLICY.md](docs/RISK_POLICY.md) e [docs/BROKER_INTEGRATIONS.md](docs/BROKER_INTEGRATIONS.md).
+
+> Aviso: software de trading pode perder dinheiro rapidamente. Backtest e paper trading não reproduzem integralmente liquidez, fila, latência, rejeições, custos e slippage do mercado real.
