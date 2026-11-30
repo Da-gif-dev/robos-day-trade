@@ -1,5 +1,7 @@
 # Robôs Day Trade
 
+O laboratório multiagente calibra sinais de tendência, rompimento e reversão e testa a configuração congelada fora da amostra. Consulte [os papéis e as skills](AGENTS.md) e [o protocolo de validação](docs/RESEARCH.md).
+
 Base profissional e segura para pesquisar estratégias, executar backtests e operar em ambiente simulado. O projeto **não envia ordens reais** nesta versão.
 
 ## O que já funciona
@@ -19,6 +21,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -e .
 daytrade-bot backtest --csv examples/sample_prices.csv --symbol TESTE --fast 3 --slow 5
+daytrade-bot research --demo --verify-seed 57 --verify-seed 83 --report reports/demo.json
 python -m unittest discover -s tests -v
 ```
 
