@@ -2,6 +2,8 @@
 
 O laboratório calibra sinais de tendência, rompimento e reversão. O agente Monte Carlo compara 4.096 cenários por padrão e pode escolher ficar sem posição. Consulte [os papéis e as skills](AGENTS.md), [o protocolo de validação](docs/RESEARCH.md) e [os controles de segurança](docs/SECURITY.md).
 
+O laboratório de WIN inclui dez [agentes inspirados nas aulas da Wall Street Invest](docs/WALL_STREET_INVEST.md), com regras, fontes, resultados históricos e um roteiro de conferência no Profit.
+
 Base profissional e segura para pesquisar estratégias, executar backtests e operar em ambiente simulado. O projeto **não envia ordens reais** nesta versão.
 
 ## O que já funciona
