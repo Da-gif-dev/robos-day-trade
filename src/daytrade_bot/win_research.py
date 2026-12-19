@@ -17,8 +17,9 @@ from .replay import AuditAgent
 from .research import bootstrap_mean_interval, period
 from .strategies.masuda import AGENTS, TICK
 from .win_replay import (
-    BASE, STRESS, WINDOW, DAILY_LOSS, EQUITY_FLOOR, INITIAL_CASH, MAX_CHASE_TICKS,
-    MAX_NOTIONAL, MAX_TRADES, REAL_PER_TICK, TRADE_RISK, PreparedDay, prepare, run,
+    BASE, CONTEXT, CONTEXT_MINUTES, RANGE_EFFICIENCY, STRESS, TREND_EFFICIENCY, WINDOW, DAILY_LOSS,
+    EQUITY_FLOOR, INITIAL_CASH, MAX_CHASE_TICKS, MAX_NOTIONAL, MAX_TRADES, REAL_PER_TICK, TRADE_RISK,
+    PreparedDay, prepare, run,
 )
 
 PROFILES = {"base": BASE, "stress": STRESS}
@@ -55,8 +56,8 @@ def summary(audit: AuditAgent, *, details: bool = False) -> dict:
     return report
 
 
-def run_profiles(days: Sequence[PreparedDay], key: str) -> dict[str, AuditAgent]:
-    return {name: run(days, key, costs) for name, costs in PROFILES.items()}
+def run_profiles(days: Sequence[PreparedDay], key: str, *, contextual: bool) -> dict[str, AuditAgent]:
+    return {name: run(days, key, costs, contextual=contextual) for name, costs in PROFILES.items()}
 
 
 def gates(results: dict[str, dict]) -> dict[str, bool]:
@@ -75,7 +76,7 @@ def gates(results: dict[str, dict]) -> dict[str, bool]:
 
 def evaluate(
     sessions: Sequence[Session], provenance: dict, validation_start: date, holdout_start: date,
-    simulation: MonteCarloConfig, report_path: Path, *, details: bool = False,
+    simulation: MonteCarloConfig, report_path: Path, *, details: bool = False, contextual: bool = False,
 ) -> dict:
     selection_path = report_path.with_suffix(".selection.json")
     if report_path.suffix.lower() != ".json" or report_path.exists() or selection_path.exists():
@@ -92,11 +93,11 @@ def evaluate(
     if any(prev.day >= day.day for prev, day in zip(sessions, sessions[1:])):
         raise ValueError("sessões repetidas ou fora de ordem; cada data deve ocorrer em um único arquivo")
     reference_periods = {label: period(part) for label, part in blocks.items()}
-    development = prepare(blocks["development"])
-    validation = prepare(blocks["validation"])
+    development = prepare(blocks["development"], contextual=contextual)
+    validation = prepare(blocks["validation"], contextual=contextual)
     comparisons, paths = {}, []
     for agent in AGENTS:
-        comparison = {label: run_profiles(part, agent.key) for label, part in (
+        comparison = {label: run_profiles(part, agent.key, contextual=contextual) for label, part in (
             ("development", development), ("validation", validation),
         )}
         audit = comparison["validation"]
@@ -113,7 +114,8 @@ def evaluate(
         for results in comparisons[row.key].values() for summary_ in results.values()
     )), "caixa")
     frozen = {
-        "experiment": "wall_street_invest_win_v2", "provenance": provenance,
+        "experiment": "wall_street_invest_win_v3" if contextual else "wall_street_invest_win_v2",
+        "provenance": provenance,
         "asset": "WIN", "periods": reference_periods, "market_offset_minutes": WINDOW.offset_minutes,
         "window_open": WINDOW.start.isoformat(), "window_close": WINDOW.end.isoformat(),
         "agents": [{"name": agent.key, "minutes": agent.minutes, "warmup": agent.warmup} for agent in AGENTS],
@@ -125,13 +127,18 @@ def evaluate(
         "simulation": asdict(simulation), "validation_ranking": [asdict(row) for row in ranking],
         "comparisons": comparisons, "selected_before_holdout": selected,
     }
+    if contextual:
+        frozen["context"] = {"rules": CONTEXT, "lookback_minutes": CONTEXT_MINUTES,
+                             "minimum_directional_efficiency": TREND_EFFICIENCY,
+                             "maximum_range_efficiency": RANGE_EFFICIENCY,
+                             "cancel_invalidated_pending_breakout": True}
     write_json(selection_path, frozen)
     del development, validation
-    holdout = prepare(blocks["holdout"])
+    holdout = prepare(blocks["holdout"], contextual=contextual)
     outcomes = {agent.key: {profile: summary(result, details=details) for profile, result in
-                            run_profiles(holdout, agent.key).items()} for agent in AGENTS}
+                            run_profiles(holdout, agent.key, contextual=contextual).items()} for agent in AGENTS}
     checks = gates(outcomes[selected]) if selected != "caixa" else None
-    passed = bool(checks) and all(checks.values())
+    passed = bool(checks) and all(checks.values()) and not provenance.get("holdout_reuse")
     result = {**frozen, "holdout_is_diagnostic_for_unselected": True, "holdout": outcomes,
               "selected_strategy_gates": checks, "parameters_sensitivity_tested": False,
               "status": "confirm_on_fresh_paper_data" if passed else "research_only", "live_ready": False}
@@ -147,6 +154,7 @@ def main() -> None:
     parser.add_argument("--validation-start", type=date.fromisoformat, required=True)
     parser.add_argument("--holdout-start", type=date.fromisoformat, required=True)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--rules", choices=("contextual", "original"), default="contextual")
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--details", action="store_true", help="inclui operações período final no JSON")
     args = parser.parse_args()
@@ -162,7 +170,8 @@ def main() -> None:
         provenance = {"source": provenance_label(args.source), "price_basis": provenance_label(args.price_basis),
                       "csv_sha256": hashes}
         report = evaluate(sessions, provenance, args.validation_start, args.holdout_start,
-                          MonteCarloConfig(workers=args.workers), args.report, details=args.details)
+                          MonteCarloConfig(workers=args.workers), args.report, details=args.details,
+                          contextual=args.rules == "contextual")
         print(json.dumps({"selected": report["selected_before_holdout"], "status": report["status"],
                           "report": str(args.report)}, ensure_ascii=False))
     except (csv.Error, ValueError, OSError) as error:

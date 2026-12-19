@@ -19,7 +19,7 @@ MME significa média móvel exponencial. Os gráficos M5 e M15 são formados de 
 | 9.1, Estocástico e Fibonacci, M5 | [Aula prática no WING23](https://www.youtube.com/watch?v=k_08UYNUwEw) e [referência do 9.1](https://ajuda.nelogica.com.br/hc/pt-br/articles/9739530172059-Setup-9-1-de-compra-e-venda) | Virada da inclinação da MME 9, candle de força e confirmação %K/%D do estocástico lento 14/3/3. Rompimento do candle que virou a média, com stop no outro extremo e projeção de 161,8%. Validade fixa do gatilho, ausência de stop móvel e proporções são escolhas da pesquisa. |
 | IFR e rompimento de média, M5 | [Aulas 13 e 14 do módulo de indicadores](https://ead.wallstreetinvest.com.br/curso/programa-formacao-day-trade) | O programa confirma a combinação de indicadores. A regra experimental usa cruzamento do fechamento com a MME 21 e IFR14 ascendente a partir de 55, ou descendente até 45. Entrada no rompimento, stop no outro extremo e alvo de 1,5 vez a distância do stop. |
 
-O código usa MME inicializada no primeiro fechamento da janela, ATR e IFR com suavização de Wilder, bandas de Bollinger pelo desvio populacional dos 20 fechamentos anteriores e VWAP aproximada pelo preço típico do candle ponderado pelo volume. A janela de aquecimento e o reset diário podem produzir valores diferentes dos indicadores em um gráfico contínuo do Profit. O programa do canal também inclui Renko, ADX, CCI, TRIX e outros padrões. O percurso dos negócios dentro do minuto e as regras de formação dos tijolos do Profit são necessários para avaliar Renko com fidelidade. Padrões e combinações ainda precisam de regras verificáveis antes de entrarem na comparação. [Aula de Renko 6R](https://www.wallstreetinvest.com.br/estrategia-pullback-medias-renko) e [programa completo](https://ead.wallstreetinvest.com.br/curso/programa-formacao-day-trade).
+O código usa MME inicializada no primeiro fechamento da janela, ATR e IFR com suavização de Wilder, bandas de Bollinger pelo desvio populacional dos 20 fechamentos anteriores e VWAP aproximada pelo preço típico do candle ponderado pelo volume. A janela de aquecimento e o reset diário podem produzir valores diferentes dos indicadores em um gráfico contínuo do Profit. O programa do canal também inclui ADX, CCI, TRIX e outros padrões. A [pesquisa de Renko](RENKO_WIN.md) cobre o pullback na MME 21 com negócios em sequência. [Programa completo](https://ead.wallstreetinvest.com.br/curso/programa-formacao-day-trade).
 
 ## Histórico e execução
 
@@ -46,6 +46,35 @@ O cenário base cobra R$ 0,50 e um tick por lado. O estresse cobra R$ 1 e dois t
 
 O Monte Carlo comparou 4.096 reamostragens da validação de 2023 e escolheu caixa antes de rodar 2024–2025. A configuração de cada agente foi fixa. Sensibilidade de parâmetros, verificação tick a tick e confirmação prospectiva em 2026 ficaram pendentes.
 
+## Revisão com contexto de mercado
+
+A versão contextual considera os 30 minutos encerrados no momento em que o sinal fica disponível. Divide o deslocamento absoluto pela soma das variações entre fechamentos, incluindo a variação da primeira abertura até seu fechamento. Mede assim quanto do movimento ocorreu em uma direção. Os limiares são escolhas de pesquisa para tornar verificável a orientação das aulas sobre tendência e lateralização. [Playlist do estudo](https://www.youtube.com/playlist?list=PL4dPKG5K74yEOoJl7ZjNyFrh3XYhs66hH).
+
+| Contexto | Agentes | Regra |
+|---|---|---|
+| Seguir a direção | MME e Keltner, MME com MACD, MME deslocada, rompimento de candle e IFR | Deslocamento na direção da entrada e eficiência de pelo menos 0,25. |
+| Reverter um movimento | HiLo e VWAP, martelo, engolfo e 9.1 | Deslocamento contra a entrada e eficiência de pelo menos 0,25. |
+| Operar retorno à média em lateralização | Retorno à média | Eficiência de até 0,30. |
+
+O rompimento fica cancelado quando o mercado invalida seu stop em um minuto anterior ao preenchimento, inclusive durante a espera sob estresse. Quando um minuto elegível toca tanto a entrada quanto o stop, vale o tratamento adverso do replay.
+
+### Diagnóstico da versão contextual em 419 sessões de 2024–2025
+
+| Agente | Operações base | Líquido base | Operações estresse | Líquido estresse |
+|---|---:|---:|---:|---:|
+| MME e Keltner | 1 | −R$ 38 | 11 | −R$ 100 |
+| MME, MACD, HiLo e VWAP | 1 | +R$ 71 | 1 | +R$ 68 |
+| HiLo e bandas VWAP | 352 | −R$ 1.502 | 245 | −R$ 1.701 |
+| MME deslocada | 108 | +R$ 45 | 46 | +R$ 132 |
+| Rompimento de candle | 271 | −R$ 2.882 | 139 | −R$ 2.553 |
+| Martelo e Fibonacci | 271 | −R$ 1.538 | 207 | −R$ 2.011 |
+| Engolfo | 210 | −R$ 248 | 199 | −R$ 1.247 |
+| Retorno à média | 59 | −R$ 194 | 71 | −R$ 557 |
+| 9.1, Estocástico e Fibonacci | 6 | R$ 0 | 4 | −R$ 45 |
+| IFR e rompimento de média | 81 | −R$ 1.054 | 72 | −R$ 1.008 |
+
+O Monte Carlo manteve caixa na validação de 2023. A MME deslocada perdeu R$ 190 sob estresse naquele ano e R$ 48 em 2024. Em 2024–2025, o intervalo empírico de 95% da média diária incluiu zero e retirar as três melhores sessões levou o resultado sob estresse a −R$ 32. Em uma replicação em 737 sessões de 2016–2019 da mesma fonte, as regras congeladas perderam R$ 243 em 213 operações base e R$ 392 em 105 operações sob estresse. A combinação MACD teve apenas uma operação por perfil no diagnóstico. A decisão ficou em pesquisa para todos os agentes.
+
 ## Repetir no simulador local
 
 O simulador é gratuito e usa a biblioteca padrão do Python. Exporte M1 com `timestamp,open,high,low,close,volume`, preços sem ajuste, volume negociado e timestamp de abertura com offset explícito. Prepare uma série com um contrato por sessão e política de rolagem documentada, sem usar informação posterior ao momento da decisão. Separe os arquivos por datas, sem repetir sessões. Cada CSV pode ter até 250.000 candles e 32 MiB. A pesquisa precisa de 60 sessões completas ou mais em cada período.
@@ -55,7 +84,7 @@ $env:PYTHONPATH = 'src'
 python -m daytrade_bot.win_research --csv data/win-2022.csv --csv data/win-2023.csv --csv data/win-2024.csv --validation-start 2023-01-01 --holdout-start 2024-01-01 --source 'Histórico autorizado de WIN' --price-basis 'Contratos sem ajuste, rolagem por regra registrada' --report reports/wsi-meu-teste.json --details
 ```
 
-O comando registra a escolha em `wsi-meu-teste.selection.json` antes de simular o período final. O relatório com `--details` inclui entradas, saídas e P&L por operação para conferir no Replay.
+O comando usa a versão contextual por padrão e aceita `--rules original` para repetir a versão anterior. Registra a escolha em `wsi-meu-teste.selection.json` antes de simular o período final. O relatório com `--details` inclui entradas, saídas e P&L por operação para conferir no Replay. Informe um período final que tenha ficado fora dos experimentos anteriores ao reproduzir a validação.
 
 ## Conferir no Profit em simulação
 

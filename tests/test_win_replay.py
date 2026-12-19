@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from daytrade_bot.domain import Candle, Side
 from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import AGENTS, Features, Signal, aggregate
-from daytrade_bot.win_replay import BASE, STRESS, WINDOW, PreparedDay, Prices, run, ticks
+from daytrade_bot.win_replay import BASE, STRESS, WINDOW, PreparedDay, Prices, context_allows, regime_at, run, ticks
 
 
 class WinReplayTest(unittest.TestCase):
@@ -48,6 +48,24 @@ class WinReplayTest(unittest.TestCase):
         self.assertEqual(trade.entry.price, 1015)
         self.assertEqual(trade.exit.price, 1025)
         self.assertEqual(trade.exit_reason, "fim_da_janela")
+
+    def test_revised_rule_cancels_breakout_after_a_prior_stop_touch(self):
+        day = self.day({1: Signal(1, stop=950, target=1100, trigger=1010)}, (200, 201, 199, 200),
+                       (200, 201, 189, 198), (198, 207, 196, 205), (205, 221, 203, 216))
+        original = run((day,), "rompimento_candle", BASE)
+        revised = run((day,), "rompimento_candle", BASE, contextual=True)
+        self.assertEqual(len(original.trades), 1)
+        self.assertEqual(len(revised.trades), 0)
+        self.assertEqual(revised.rejections, {"gatilho_invalidado_antes_da_entrada": 1})
+
+    def test_market_context_uses_only_the_thirty_closed_minutes(self):
+        history = [Prices(i, i + 1, i, i + 1) for i in range(100, 130)]
+        prices = [*history, Prices(130, 310, 4, 4)]
+        context = regime_at(prices, 30)
+        self.assertEqual(context, (1, 1.0))
+        self.assertTrue(context_allows("mme_keltner", Signal(1, 500), context))
+        self.assertTrue(context_allows("martelo_fibonacci", Signal(-1, 660), context))
+        self.assertFalse(context_allows("retorno_media", Signal(-1, 660), context))
 
     def test_all_agents_are_causal_at_closed_bar_boundary(self):
         bars = []

@@ -21,6 +21,15 @@ TRADE_RISK = 160
 DAILY_LOSS = 250
 MAX_TRADES = 4
 MAX_CHASE_TICKS = 20
+CONTEXT_MINUTES = 30
+TREND_EFFICIENCY = 0.25
+RANGE_EFFICIENCY = 0.30
+CONTEXT = {
+    "mme_keltner": "seguir", "mme_macd_hilo_vwap": "seguir", "mme_deslocada": "seguir",
+    "rompimento_candle": "seguir", "ifr_rompimento": "seguir",
+    "hilo_vwap_bandas": "reverter", "martelo_fibonacci": "reverter", "engolfo": "reverter",
+    "williams_91": "reverter", "retorno_media": "lateral",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +82,25 @@ def ticks(price: float) -> int:
     return result
 
 
-def prepare(sessions: Sequence[Session]) -> tuple[PreparedDay, ...]:
+def regime_at(prices: Sequence[Prices], at: int) -> tuple[int, float]:
+    history = prices[at - CONTEXT_MINUTES:at]
+    movement = history[-1].close - history[0].opening
+    distance = abs(history[0].close - history[0].opening)
+    distance += sum(abs(bar.close - previous.close) for previous, bar in zip(history, history[1:]))
+    direction = (movement > 0) - (movement < 0)
+    return direction, abs(movement) / distance if distance else 0.0
+
+
+def context_allows(key: str, signal: Signal, regime: tuple[int, float]) -> bool:
+    direction, efficiency = regime
+    rule = CONTEXT[key]
+    if rule == "lateral":
+        return efficiency <= RANGE_EFFICIENCY
+    expected = signal.direction if rule == "seguir" else -signal.direction
+    return expected == direction and efficiency >= TREND_EFFICIENCY
+
+
+def prepare(sessions: Sequence[Session], *, contextual: bool = False) -> tuple[PreparedDay, ...]:
     prepared = []
     for session in sessions:
         if len(session.candles) != WINDOW.bars or (prepared and session.day <= prepared[-1].session.day):
@@ -85,7 +112,11 @@ def prepare(sessions: Sequence[Session]) -> tuple[PreparedDay, ...]:
             features = Features(aggregate(candles, minutes))
             for agent in AGENTS:
                 if agent.minutes == minutes:
-                    signals[agent.key] = agent.signals(features)
+                    found = agent.signals(features)
+                    if contextual:
+                        found = {at: signal for at, signal in found.items() if at >= CONTEXT_MINUTES
+                                 and context_allows(agent.key, signal, regime_at(prices, at))}
+                    signals[agent.key] = found
         prepared.append(PreparedDay(session, prices, signals))
     return tuple(prepared)
 
@@ -150,12 +181,12 @@ def close_position(position: Position, raw: int, stamp: datetime, reason: str, c
     side = position.direction
     exit_tick = raw - side * costs.slip_ticks
     pnl = side * (exit_tick - position.entry) * REAL_PER_TICK
-    fill = Fill(stamp, "WIN", Side.SELL if side > 0 else Side.BUY, 1,
+    fill = Fill(stamp, position.fill.symbol, Side.SELL if side > 0 else Side.BUY, 1,
                 exit_tick * TICK, costs.fee_per_side, pnl - costs.fee_per_side)
     return RoundTrip(position.fill, fill, reason, pnl - 2 * costs.fee_per_side)
 
 
-def run(days: Sequence[PreparedDay], key: str, costs: Costs) -> AuditAgent:
+def run(days: Sequence[PreparedDay], key: str, costs: Costs, *, contextual: bool = False) -> AuditAgent:
     agent = next(agent for agent in AGENTS if agent.key == key)
     audit = AuditAgent(INITIAL_CASH)
     cash = INITIAL_CASH
@@ -183,8 +214,14 @@ def run(days: Sequence[PreparedDay], key: str, costs: Costs) -> AuditAgent:
                     last = first if signal.trigger is None else first + 2 * agent.minutes - 1
                     reference = ticks(signal.trigger) if signal.trigger is not None else day.prices[i - 1].close
                     pending = Pending(signal, first, last, reference)
-                if pending is not None and pending.first <= i <= pending.last:
-                    entry = entry_reference(pending, price)
+                if pending is not None and i <= pending.last:
+                    entry = entry_reference(pending, price) if i >= pending.first else None
+                    if contextual and entry is None and pending.signal.trigger is not None:
+                        side = pending.signal.direction
+                        adverse = price.low if side > 0 else price.high
+                        if side * (adverse * TICK - pending.signal.stop) <= 0:
+                            audit.reject("gatilho_invalidado_antes_da_entrada")
+                            pending = None
                     if entry is not None:
                         raw, intrabar_entry = entry
                         position, reason = open_position(pending, raw, timestamp, starting_cash, cash, costs)

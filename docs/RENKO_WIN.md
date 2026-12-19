@@ -1,0 +1,32 @@
+# Pesquisa de pullback no Renko 6R para WIN
+
+A playlist **Curso Day Trade para Iniciantes** tinha 1.419 vídeos. A revisão priorizou quatro transcrições relacionadas ao WIN, incluindo o vídeo completo que explica o pullback Renko. [Playlist](https://www.youtube.com/playlist?list=PL4dPKG5K74yEOoJl7ZjNyFrh3XYhs66hH).
+
+| Aula revisada | Regra identificada |
+|---|---|
+| [Pullback na MME 21 com Renko 6R e Keltner, nº 15](https://www.youtube.com/watch?v=yb7VUeus0ow) | O exemplo posiciona a entrada limite na MME 21, do lado da tendência dada pela MME 72. Mostra alvos próximos ao Keltner e ajuste do stop durante a operação. |
+| [Pullback em médias com Renko, aula completa](https://www.youtube.com/watch?v=G5rxKbB02Uo) | MME 21/72 no fechamento e canais de Keltner. A configuração escrita admite OCO fixo de 150 pontos de alvo e 100 de stop e exige tendência longa, com confluência. [Regras escritas do curso](https://www.wallstreetinvest.com.br/estrategia-pullback-medias-renko). |
+| [Retorno à média em Renko 7R, nº 42](https://www.youtube.com/watch?v=mHsxvpBYOvM) | A MME 21 é referência de saída para um retorno após afastamento. Essa estratégia está documentada para investigação posterior, com critérios de entrada ainda por especificar. |
+| [Reversão com retração e projeção Fibonacci, nº 47](https://www.youtube.com/watch?v=VSVeoDNumEA) | Distingue retração de projeção e usa movimentos anteriores como âncoras. Uma automação dessa leitura exige selecionar os pivôs observáveis e registrar os níveis antes da entrada. |
+
+## Simulação implementada
+
+- No WIN, o tick vale cinco pontos. A regra do Renko 6R documentada pela Nelogica tem corpo de cinco ticks, continuação depois de seis ticks e inversão depois de onze ticks. O código começa do primeiro negócio da janela e reinicia a sequência diariamente. Esse ponto de partida e a exibição de gaps precisam ser comparados no gráfico do Profit, que pode carregar tijolos de dias anteriores. [Gráfico Renko na Nelogica](https://ajuda.nelogica.com.br/hc/pt-br/articles/360050333071-Gr%C3%A1fico-Renko).
+- Depois de 72 tijolos completos, o lado da MME 21 em relação à MME 72 precisa ficar estável por uma hora. O filtro usa o sinal da linha MACD de 12/26 e o último fechamento de tijolo. A compra limite fica na MME 21 arredondada para baixo e a venda limite, para cima. A ordem só pode preencher em um negócio posterior à sua criação, mesmo se um único negócio tiver completado vários tijolos.
+- Um contrato, stop fixo de 100 pontos e alvo fixo de 150 pontos. O cenário base exige um tick além do limite para aproximar a fila, aplica um tick de slippage nas saídas a mercado e cobra R$ 0,50 por lado. O estresse exige dois ticks, acrescenta um segundo de atraso aos limites, aplica dois ticks de slippage na saída a mercado e cobra R$ 1 por lado. O cancelamento e reposicionamento da entrada usam apenas tijolos que o fluxo já fechou.
+- A janela de simulação é das 09h às 17h de Brasília. A posição que restar sai pelo último negócio da janela, com slippage. Cada sessão aceita um vencimento. Preserve a sequência original mesmo em negócios com horário idêntico. O simulador checa se há observações próximas das pontas da janela e informa quantos negócios e tijolos leu. Uma amostra pode ter lacunas inteiras entre essas observações. A exposição contabiliza proporção de negócios, já que o ritmo de mercado é irregular.
+
+```powershell
+$env:PYTHONPATH = 'src'
+python -m daytrade_bot.renko_research --csv data/win-negocios.csv --source 'Exportação de negócios autorizada, vencimento individual' --report reports/renko-6r.json --details
+```
+
+O CSV usa `timestamp,symbol,price,quantity`, com fuso explícito, preço em pontos e quantidade inteira. Use os negócios individualizados e o código completo do contrato WIN. O arquivo é lido em ordem com hash dos mesmos bytes usados na análise. Cada CSV pode ter até 256 MiB. Registre origem, calendário, janela, critérios de rolagem e exclusões ao preparar o lote.
+
+## Comparação com Profit
+
+1. Abra o **Replay de Mercado** no Profit, selecione um dia e o vencimento correspondente. Use a conta **Simulador**. Antes de olhar os resultados, escolha pregões com queda, alta e lateralização. [Replay de Mercado](https://ajuda.nelogica.com.br/hc/pt-br/articles/360043469772-Replay-de-Mercado).
+2. No Renko 6R, confira a origem do primeiro tijolo, os horários dos primeiros fechamentos, a primeira inversão e os valores das MME 21/72. Registre diferenças de alinhamento e aquecimento. Em seguida, confira o primeiro toque da MME 21, o negócio que qualificaria a ordem no modelo e as saídas OCO de 100/150 pontos.
+3. Depois de reconciliar gráficos e preenchimentos, aplique as regras congeladas a pregões recentes fora das pesquisas anteriores. Compare separadamente custos base e estresse, volume de operações e perdas máximas. Exija lucro líquido em ambos os cenários, pelo menos 30 operações por cenário e os critérios descritos no [protocolo](RESEARCH.md) antes de cogitar uma etapa seguinte.
+
+O código Renko passou por testes sintéticos de formação, delay, stop e reconciliação. O pacote BTG disponível contém candles M1. Para conferir a formação dos tijolos e os resultados do WIN ainda é necessário acesso ao Replay do Profit ou uma série autorizada de negócios individuais. O Profit Web abriu na tela de login. [Acesso e teste do Profit](https://www.nelogica.com.br/download).

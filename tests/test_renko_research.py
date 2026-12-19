@@ -1,0 +1,72 @@
+import csv
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from daytrade_bot.renko_research import PROFILES, TickReplay, TradePrint, replay
+from daytrade_bot.strategies.renko import Brick, RenkoBuilder
+from daytrade_bot.win_replay import WINDOW
+
+
+class RenkoResearchTest(unittest.TestCase):
+    def setUp(self):
+        self.start = datetime(2026, 1, 5, 9, tzinfo=WINDOW.tz)
+
+    def trade(self, offset, price):
+        return TradePrint(self.start + timedelta(seconds=offset), "WING26", price)
+
+    def test_six_r_has_five_tick_body_six_tick_continuation_and_eleven_tick_reversal(self):
+        builder = RenkoBuilder(6)
+        self.assertEqual(builder.update(100), ())
+        self.assertEqual(builder.update(105), ())
+        self.assertEqual(builder.update(106), (Brick(101, 106, 1),))
+        self.assertEqual(builder.update(118), (Brick(107, 112, 1), Brick(113, 118, 1)))
+        self.assertEqual(builder.update(108), ())
+        self.assertEqual(builder.update(107), (Brick(112, 107, -1),))
+
+    def test_limit_delayed_stressed_and_exit_uses_real_gap(self):
+        engine = TickReplay(PROFILES["stress"])
+        event = self.trade(0, 30_100)
+        engine.observe(event)
+        engine.replace_limit((1, 30_000), event)
+        engine.observe(self.trade(0, 29_990))
+        self.assertIsNone(engine.position)
+        engine.observe(self.trade(1, 29_999))
+        self.assertIsNone(engine.position)
+        engine.observe(self.trade(1, 29_998))
+        self.assertIsNotNone(engine.position)
+        engine.observe(self.trade(2, 29_970))
+        (result,) = engine.audit.trades
+        self.assertEqual(result.exit.price, 29_968 * 5)
+        self.assertEqual(result.exit.symbol, "WING26")
+        self.assertEqual(result.net_pnl, -34)
+
+    def test_limit_fill_that_gaps_beyond_stop_counts_the_loss(self):
+        engine = TickReplay(PROFILES["base"])
+        engine.replace_limit((-1, 30_000), self.trade(0, 29_990))
+        engine.observe(self.trade(1, 30_050))
+        (result,) = engine.audit.trades
+        self.assertEqual(result.exit_reason, "gap_no_stop_na_entrada")
+        self.assertEqual(result.net_pnl, -52)
+
+    def test_replay_consumes_sorted_prints_and_reports_completed_bricks(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "ticks.csv"
+            prices = [30_000 + i * 6 for i in range(146)] + [30_808, 30_844]
+            with path.open("w", encoding="utf-8", newline="") as out:
+                writer = csv.writer(out)
+                writer.writerow(("timestamp", "symbol", "price", "quantity"))
+                for i, price in enumerate(prices):
+                    trade = self.trade(i * 60, price)
+                    writer.writerow((trade.timestamp.isoformat(), trade.symbol, price * 5, 1))
+            result = replay((path,), "synthetic", details=True)
+        self.assertEqual(result["coverage"][0]["bricks"], 158)
+        self.assertFalse(result["coverage"][0]["expected_session_edges_observed"])
+        self.assertEqual(result["results"]["base"]["trades"], 1)
+        self.assertEqual(result["results"]["base"]["net_pnl"], 29)
+        self.assertEqual(result["status"], "research_only")
+
+
+if __name__ == "__main__":
+    unittest.main()
