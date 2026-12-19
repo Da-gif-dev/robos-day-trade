@@ -50,6 +50,21 @@ class RenkoResearchTest(unittest.TestCase):
         self.assertEqual(result.exit_reason, "gap_no_stop_na_entrada")
         self.assertEqual(result.net_pnl, -52)
 
+    def test_keltner_target_is_frozen_and_keeps_the_same_stop(self):
+        fixed = TickReplay(PROFILES["base"])
+        competing = TickReplay(PROFILES["base"])
+        order = self.trade(0, 30_020)
+        fixed.replace_limit((1, 30_000), order)
+        competing.replace_limit((1, 30_000), order, target=30_010)
+        competing.replace_limit((1, 30_000), self.trade(1, 30_019), target=30_015)
+        for engine in (fixed, competing):
+            engine.observe(self.trade(2, 29_998))
+            self.assertEqual(engine.position.stop, 29_980)
+            engine.observe(self.trade(3, 30_011))
+        self.assertIsNotNone(fixed.position)
+        self.assertIsNone(competing.position)
+        self.assertEqual(competing.audit.trades[0].exit.price, 30_010 * 5)
+
     def test_replay_consumes_sorted_prints_and_reports_completed_bricks(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "ticks.csv"
@@ -60,11 +75,13 @@ class RenkoResearchTest(unittest.TestCase):
                 for i, price in enumerate(prices):
                     trade = self.trade(i * 60, price)
                     writer.writerow((trade.timestamp.isoformat(), trade.symbol, price * 5, 1))
-            result = replay((path,), "synthetic", details=True)
+            result = replay((path,), "synthetic", details=True, compare_targets=True)
         self.assertEqual(result["coverage"][0]["bricks"], 158)
         self.assertFalse(result["coverage"][0]["expected_session_edges_observed"])
         self.assertEqual(result["results"]["base"]["trades"], 1)
         self.assertEqual(result["results"]["base"]["net_pnl"], 29)
+        self.assertEqual(result["target_comparison"]["both_stop_points"], 100)
+        self.assertEqual(result["target_comparison"]["keltner"]["base"]["trades"], 1)
         self.assertEqual(result["status"], "research_only")
 
 

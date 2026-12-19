@@ -18,6 +18,7 @@ class Signal:
     trigger: float | None = None
     target: float | None = None
     reward_risk: float = 1.5
+    limit: float | None = None
 
 
 def ema(values: Sequence[float], length: int, *, wilder: bool = False) -> list[float]:
@@ -136,12 +137,13 @@ def next_vwap_level(f: Features, i: int, side: int) -> float | None:
     return None
 
 
-def macd_cross(f: Features, i: int) -> Signal | None:
+def macd_cross(f: Features, i: int, *, minimum_histogram: float = 10) -> Signal | None:
     side = ema_cross(f, i, 5, 21)
     bar = f.bars[i]
     hist = f.crossover_histogram[i]
     if (not side or f.hilo[5][i] != side or not strength(bar, side)
-            or side * hist < 10 or side * (hist - f.crossover_histogram_ema[i]) <= 0):
+            or side * hist <= 0 or side * hist < minimum_histogram
+            or side * (hist - f.crossover_histogram_ema[i]) <= 0):
         return None
     target = next_vwap_level(f, i, side)
     return Signal(side, candle_stop(bar, side), candle_trigger(bar, side), target) if target else None
@@ -207,36 +209,41 @@ def engulfing(f: Features, i: int) -> Signal | None:
     return None
 
 
-def mean_return(f: Features, i: int) -> Signal | None:
+def mean_return(f: Features, i: int, *, cci: Sequence[float] | None = None) -> Signal | None:
     bar, prior = f.bars[i], f.bars[i - 1]
     last20 = [item.close for item in f.bars[i - 20:i]]
     mid, bb = fmean(last20), 2 * pstdev(last20)
     kel = 2.5 * f.atr[i - 1]
     for side in (1, -1):
         edge = min(mid - bb, f.ema[20][i - 1] - kel) if side == 1 else max(mid + bb, f.ema[20][i - 1] + kel)
+        confirmed = (side * (f.rsi[i - 1] - 50) <= -20 if cci is None
+                     else side * cci[i - 1] <= -100 < side * cci[i])
         if (side * (prior.close - edge) <= 0 < side * (bar.close - edge)
-                and side * (f.rsi[i - 1] - 50) <= -20):
+                and confirmed):
             stop = min(prior.low, bar.low) - TICK if side == 1 else max(prior.high, bar.high) + TICK
             return Signal(side, stop, target=f.ema[7][i])
     return None
 
 
-def williams(f: Features, i: int) -> Signal | None:
+def williams(f: Features, i: int, *, recovery: bool = False) -> Signal | None:
     line = f.ema[9]
     side = cross(line[i - 1] - line[i - 2], line[i] - line[i - 1])
     bar = f.bars[i]
-    if side and strength(bar, side) and side * (f.k[i] - f.d[i]) > 0:
+    confirmed = (side * (f.k[i - 1] - 50) < -30 <= side * (f.k[i] - 50) if recovery
+                 else side * (f.k[i] - f.d[i]) > 0)
+    if side and strength(bar, side) and confirmed:
         trigger = candle_trigger(bar, side)
         return Signal(side, candle_stop(bar, side), trigger=trigger,
                       target=trigger + side * 1.618 * (bar.high - bar.low))
     return None
 
 
-def rsi_breakout(f: Features, i: int) -> Signal | None:
+def rsi_breakout(f: Features, i: int, *, rsi: Sequence[float] | None = None) -> Signal | None:
     bar, prior = f.bars[i], f.bars[i - 1]
     line = f.ema[21]
     side = cross(prior.close - line[i - 1], bar.close - line[i])
-    if side and side * (f.rsi[i] - 50) >= 5 and side * (f.rsi[i] - f.rsi[i - 1]) > 0:
+    rsi = f.rsi if rsi is None else rsi
+    if side and side * (rsi[i] - 50) >= 5 and side * (rsi[i] - rsi[i - 1]) > 0:
         return Signal(side, candle_stop(bar, side), trigger=candle_trigger(bar, side))
     return None
 

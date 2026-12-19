@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from daytrade_bot.domain import Candle, Side
 from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import AGENTS, Features, Signal, aggregate
+from daytrade_bot.strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures, confirmed_hammer
 from daytrade_bot.win_replay import BASE, STRESS, WINDOW, PreparedDay, Prices, context_allows, regime_at, run, ticks
 
 
@@ -11,11 +12,11 @@ class WinReplayTest(unittest.TestCase):
     def setUp(self):
         self.start = datetime(2026, 1, 5, 9, tzinfo=WINDOW.tz)
 
-    def day(self, signals, *bars):
+    def day(self, signals, *bars, key="rompimento_candle", dma_slope=None):
         candles = tuple(Candle(self.start + timedelta(minutes=i), *(5 * x for x in values), 100)
                         for i, values in enumerate(bars))
         return PreparedDay(Session(self.start.date(), candles), tuple(Prices(*values) for values in bars),
-                           {"rompimento_candle": signals})
+                           {key: signals}, dma_slope)
 
     def test_native_tick_and_adverse_fill_with_both_levels_in_minute(self):
         day = self.day({1: Signal(1, stop=900, target=1105)}, (200, 201, 199, 200),
@@ -67,6 +68,27 @@ class WinReplayTest(unittest.TestCase):
         self.assertTrue(context_allows("martelo_fibonacci", Signal(-1, 660), context))
         self.assertFalse(context_allows("retorno_media", Signal(-1, 660), context))
 
+    def test_dma_limit_requires_trade_through_and_can_be_cancelled_on_closed_slope(self):
+        bars = ((202, 205, 201, 204), (204, 205, 200, 202), (202, 204, 199, 203), (203, 224, 202, 223))
+        signal = Signal(1, stop=950, target=1100, limit=1000)
+        day = self.day({1: signal}, *bars, key="mme_deslocada")
+        (trade,) = run((day,), "mme_deslocada", BASE).trades
+        self.assertEqual(trade.entry.timestamp, self.start + timedelta(minutes=2))
+        self.assertEqual(trade.entry.price, 1000)
+        cancelled = self.day({1: signal}, *bars, key="mme_deslocada", dma_slope={2: -1.0})
+        audit = run((cancelled,), "mme_deslocada", BASE)
+        self.assertEqual(audit.trades, [])
+        self.assertEqual(audit.rejections, {"limite_cancelado_por_inclinacao": 1})
+
+    def test_hammer_uses_the_next_closed_strength_candle_as_reference(self):
+        rows = [(200 - i, 201 - i, 198 - i, 199 - i) for i in range(20)]
+        rows.extend(((180, 182, 173, 181), (181, 189, 180, 188)))
+        day = self.day({}, *rows)
+        f = Features(day.session.candles)
+        self.assertIsNone(confirmed_hammer(f, 20))
+        signal = confirmed_hammer(f, 21)
+        self.assertEqual((signal.direction, signal.trigger, signal.stop), (1, 950, 895))
+
     def test_all_agents_are_causal_at_closed_bar_boundary(self):
         bars = []
         for i in range(480):
@@ -75,10 +97,11 @@ class WinReplayTest(unittest.TestCase):
                                price + (5 if i % 2 else -5), i % 7 + 1))
         self.assertEqual(len({agent.key for agent in AGENTS}), 10)
         split = 450
-        for agent in AGENTS:
+        for agent in (*AGENTS, *REFINED_AGENTS):
             with self.subTest(agent=agent.key):
-                complete = agent.signals(Features(aggregate(bars, agent.minutes)))
-                prefix = agent.signals(Features(aggregate(bars[:split], agent.minutes)))
+                cls = RefinedFeatures if agent in REFINED_AGENTS else Features
+                complete = agent.signals(cls(aggregate(bars, agent.minutes)))
+                prefix = agent.signals(cls(aggregate(bars[:split], agent.minutes)))
                 self.assertEqual(prefix, {at: s for at, s in complete.items() if at <= split})
 
 

@@ -70,4 +70,10 @@ Para o **Renko 6R**, a melhoria prioritária é de execução. Compare o primeir
 
 Depois de conferir a execução, os três primeiros experimentos são ADX no cruzamento, candle de confirmação após o martelo e alvo Keltner no Renko 6R. Cada um altera um componente verificável que apareceu nas aulas. As demais propostas entram em rodadas próprias, observando a quantidade de sinais antes de avaliar P&L.
 
-As dez hipóteses descritas aqui são propostas de melhoria. Os resultados disponíveis são os dos agentes testados nas rodadas históricas anteriores. [Resultados anteriores](WALL_STREET_INVEST.md).
+## Continuação do estudo e implementação
+
+Em outra aula de Renko, o preço reage à MME 21 e o MACD ajuda a confirmar o sentido. O instrutor destaca o problema das entradas em lateralização e mostra stop em uma segunda média. A demonstração também usa um índice americano. Para o WIN 6R, o teste isola a troca de alvo e conserva o stop fixo. [Renko com MACD na prática, 0:53–4:57](https://www.youtube.com/watch?v=EoClwaVTlkw&t=53s) · [Pullback no WIN 6R](RENKO_WIN.md).
+
+A aula de suporte e resistência também separa topos e fundos observados de níveis calculados com máxima, mínima e fechamento do dia anterior. Como o lote M1 atual cobre uma janela parcial do pregão, a variante de engolfo usa um extremo já formado no próprio pregão, com tolerância de dez ticks, e ignora na referência os dois candles do padrão. Usar o pivô diário exigiria dados de fechamento e identificação de vencimento compatíveis. [Suporte e resistência, 1:07–2:57 e 10:00–11:23](https://www.youtube.com/watch?v=ZOajJD893WI&t=67s).
+
+Os dez ajustes foram implementados sob `--rules playlist`. O reteste do HiLo tem até três candles. O DMA usa uma ordem limitada válida por dois candles M5, requer penetração de um tick ou dois sob estresse e cancela ao perder a inclinação. A variante do martelo usa os extremos e a amplitude do candle de confirmação. No MACD, a média das 21 observações usa a coluna `volume` da fonte tal como recebida. O relatório identifica a fonte para distinguir volume financeiro de quantidade ou outra medida disponível. [Resultados históricos](WALL_STREET_INVEST.md#diagnóstico-das-variantes-da-playlist).

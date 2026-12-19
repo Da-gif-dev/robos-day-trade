@@ -11,6 +11,7 @@ from .domain import Fill, Side
 from .market_data import Session, SessionSpec
 from .replay import AuditAgent, RoundTrip, SessionAudit
 from .strategies.masuda import AGENTS, TICK, Features, Signal, aggregate
+from .strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures
 
 WINDOW = SessionSpec(start=time(9), end=time(17))
 REAL_PER_TICK = 1
@@ -56,6 +57,7 @@ class PreparedDay:
     session: Session
     prices: tuple[Prices, ...]
     signals: dict[str, dict[int, Signal]]
+    dma_slope: dict[int, float] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +102,8 @@ def context_allows(key: str, signal: Signal, regime: tuple[int, float]) -> bool:
     return expected == direction and efficiency >= TREND_EFFICIENCY
 
 
-def prepare(sessions: Sequence[Session], *, contextual: bool = False) -> tuple[PreparedDay, ...]:
+def prepare(sessions: Sequence[Session], *, contextual: bool = False, refined: bool = False) -> tuple[PreparedDay, ...]:
+    agents = REFINED_AGENTS if refined else AGENTS
     prepared = []
     for session in sessions:
         if len(session.candles) != WINDOW.bars or (prepared and session.day <= prepared[-1].session.day):
@@ -108,21 +111,32 @@ def prepare(sessions: Sequence[Session], *, contextual: bool = False) -> tuple[P
         candles = session.candles
         prices = tuple(Prices(ticks(bar.open), ticks(bar.high), ticks(bar.low), ticks(bar.close)) for bar in candles)
         signals = {}
-        for minutes in {agent.minutes for agent in AGENTS}:
-            features = Features(aggregate(candles, minutes))
-            for agent in AGENTS:
+        dma_slope = None
+        for minutes in {agent.minutes for agent in agents}:
+            features = (RefinedFeatures if refined else Features)(aggregate(candles, minutes))
+            if refined and minutes == 5:
+                line = features.ema[9]
+                dma_slope = {(i + 1) * minutes: line[i] - line[i - 1] for i in range(1, len(line))}
+            for agent in agents:
                 if agent.minutes == minutes:
                     found = agent.signals(features)
-                    if contextual:
+                    if (contextual or refined) and not (refined and agent.key == "mme_keltner"):
                         found = {at: signal for at, signal in found.items() if at >= CONTEXT_MINUTES
                                  and context_allows(agent.key, signal, regime_at(prices, at))}
                     signals[agent.key] = found
-        prepared.append(PreparedDay(session, prices, signals))
+        prepared.append(PreparedDay(session, prices, signals, dma_slope))
     return tuple(prepared)
 
 
-def entry_reference(order: Pending, price: Prices) -> tuple[int, bool] | None:
+def entry_reference(order: Pending, price: Prices, costs: Costs) -> tuple[int, bool] | None:
     signal = order.signal
+    if signal.limit is not None:
+        level = ticks(signal.limit)
+        side = signal.direction
+        extreme = price.low if side > 0 else price.high
+        if side * (level - extreme) >= costs.slip_ticks:
+            return level, side * (level - price.opening) < costs.slip_ticks
+        return None
     if signal.trigger is None:
         return price.opening, False
     level = ticks(signal.trigger)
@@ -139,7 +153,7 @@ def open_position(
 ) -> tuple[Position | None, str]:
     signal = order.signal
     direction = signal.direction
-    entry = raw + direction * costs.slip_ticks
+    entry = raw if signal.limit is not None else raw + direction * costs.slip_ticks
     stop = math.floor(signal.stop / TICK) if direction > 0 else math.ceil(signal.stop / TICK)
     if signal.target is None:
         target = entry + direction * math.ceil(direction * (entry - stop) * signal.reward_risk)
@@ -208,15 +222,22 @@ def run(days: Sequence[PreparedDay], key: str, costs: Costs, *, contextual: bool
             timestamp = day.session.candles[i].timestamp
             if position is None and i < last_index:
                 # Um novo sinal só substitui um gatilho vencido. Nunca inverte posição aberta.
+                if (pending is not None and pending.signal.limit is not None and day.dma_slope is not None
+                        and i <= pending.last and i in day.dma_slope
+                        and pending.signal.direction * day.dma_slope[i] <= 0):
+                    audit.reject("limite_cancelado_por_inclinacao")
+                    pending = None
                 if i in signals and (pending is None or i > pending.last):
                     signal = signals[i]
                     first = i + costs.delay
-                    last = first if signal.trigger is None else first + 2 * agent.minutes - 1
-                    reference = ticks(signal.trigger) if signal.trigger is not None else day.prices[i - 1].close
+                    level = signal.trigger if signal.limit is None else signal.limit
+                    last = first if level is None else first + 2 * agent.minutes - 1
+                    reference = ticks(level) if level is not None else day.prices[i - 1].close
                     pending = Pending(signal, first, last, reference)
                 if pending is not None and i <= pending.last:
-                    entry = entry_reference(pending, price) if i >= pending.first else None
-                    if contextual and entry is None and pending.signal.trigger is not None:
+                    entry = entry_reference(pending, price, costs) if i >= pending.first else None
+                    if (entry is None and ((contextual and pending.signal.trigger is not None)
+                                          or pending.signal.limit is not None)):
                         side = pending.signal.direction
                         adverse = price.low if side > 0 else price.high
                         if side * (adverse * TICK - pending.signal.stop) <= 0:

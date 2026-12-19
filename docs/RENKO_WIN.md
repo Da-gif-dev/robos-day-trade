@@ -21,6 +21,8 @@ $env:PYTHONPATH = 'src'
 python -m daytrade_bot.renko_research --csv data/win-negocios.csv --source 'Exportação de negócios autorizada, vencimento individual' --report reports/renko-6r.json --details
 ```
 
+Com `--compare-targets`, a mesma sequência de negócios alimenta o alvo fixo de 150 pontos e a banda favorável de Keltner, com stop de 100 pontos em ambos. A banda usa MME20 e ATR20 de Wilder sobre os tijolos fechados, com multiplicador de 2,5. O alvo é arredondado à grade para dentro do canal e congelado ao abrir ou reposicionar a ordem limitada. A configuração respeita o limite de perda e desconsidera uma nova ordem se a banda deixa de cobrir seus custos. Após saídas diferentes, a disponibilidade para os próximos sinais pode diferir.
+
 O CSV usa `timestamp,symbol,price,quantity`, com fuso explícito, preço em pontos e quantidade inteira. Use os negócios individualizados e o código completo do contrato WIN. O arquivo é lido em ordem com hash dos mesmos bytes usados na análise. Cada CSV pode ter até 256 MiB. Registre origem, calendário, janela, critérios de rolagem e exclusões ao preparar o lote.
 
 ## Comparação com Profit

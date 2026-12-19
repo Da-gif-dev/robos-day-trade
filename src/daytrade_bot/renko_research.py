@@ -103,6 +103,7 @@ class Limit:
     side: int
     price: int
     eligible_at: datetime
+    target: int | None = None
 
 
 class TickReplay:
@@ -121,7 +122,8 @@ class TickReplay:
     def enter(self, limit: Limit, trade: TradePrint) -> None:
         fee = self.profile.fee
         loss = (STOP_TICKS + self.profile.stop_slippage) * REAL_PER_TICK + 2 * fee
-        stop, target = limit.price - limit.side * STOP_TICKS, limit.price + limit.side * TARGET_TICKS
+        stop = limit.price - limit.side * STOP_TICKS
+        target = limit.target if limit.target is not None else limit.price + limit.side * TARGET_TICKS
         if min(stop, target) <= 0:
             self.audit.reject("stop_ou_alvo_invalido")
             return
@@ -163,7 +165,7 @@ class TickReplay:
             if self.position is not None and pending.side * (trade.price - self.position.stop) <= 0:
                 self.exit(trade, trade.price, "gap_no_stop_na_entrada", self.profile.stop_slippage)
 
-    def replace_limit(self, candidate: tuple[int, int] | None, trade: TradePrint) -> None:
+    def replace_limit(self, candidate: tuple[int, int] | None, trade: TradePrint, *, target: int | None = None) -> None:
         if self.position is not None or candidate is None:
             self.pending = None
             return
@@ -172,7 +174,11 @@ class TickReplay:
             return
         side, price = candidate
         if self.pending is None or (side, price) != (self.pending.side, self.pending.price):
-            self.pending = Limit(side, price, trade.timestamp + timedelta(seconds=self.profile.delay_seconds))
+            self.pending = None
+            if target is not None and side * (target - price) * REAL_PER_TICK <= 2 * self.profile.fee:
+                self.audit.reject("banda_keltner_sem_espaco")
+                return
+            self.pending = Limit(side, price, trade.timestamp + timedelta(seconds=self.profile.delay_seconds), target)
 
     def end_day(self, trade: TradePrint) -> None:
         if self.position is not None:
@@ -181,9 +187,11 @@ class TickReplay:
         self.audit.sessions.append(SessionAudit(trade.timestamp.date(), net, self.cash, net <= -DAILY_LOSS))
 
 
-def replay(paths: Sequence[Path], source: str, *, details: bool = False) -> dict:
+def replay(paths: Sequence[Path], source: str, *, details: bool = False, compare_targets: bool = False) -> dict:
     hashes: list[str] = []
     replays = {label: TickReplay(profile) for label, profile in PROFILES.items()}
+    alternative = {label: TickReplay(profile) for label, profile in PROFILES.items()} if compare_targets else {}
+    engines = (*replays.values(), *alternative.values())
     trades = (trade for path in paths for trade in read_prints(path, hashes))
     coverage = []
     for day, feed in groupby(trades, key=lambda trade: trade.timestamp.date()):
@@ -193,14 +201,14 @@ def replay(paths: Sequence[Path], source: str, *, details: bool = False) -> dict
         last = first
         prints_seen = bricks_seen = 0
         builder, strategy = RenkoBuilder(), PullbackRenko()
-        for engine in replays.values():
+        for engine in engines:
             engine.start_day()
         for print_ in chain((first,), feed):
             if print_.timestamp < last.timestamp or print_.symbol != first.symbol:
                 raise ValueError("sessão usa negócios fora de ordem ou mais de um vencimento")
             last = print_
             prints_seen += 1
-            for engine in replays.values():
+            for engine in engines:
                 engine.observe(print_)
             bricks = builder.update(print_.price)
             if bricks:
@@ -208,7 +216,11 @@ def replay(paths: Sequence[Path], source: str, *, details: bool = False) -> dict
                 candidate = strategy.update(bricks, print_.timestamp, print_.price)
                 for engine in replays.values():
                     engine.replace_limit(candidate, print_)
-        for engine in replays.values():
+                if alternative:
+                    target = strategy.keltner_target(candidate[0]) if candidate is not None else None
+                    for engine in alternative.values():
+                        engine.replace_limit(candidate, print_, target=target)
+        for engine in engines:
             engine.end_day(last)
         coverage.append({"day": day, "contract": first.symbol, "first_trade": first.timestamp,
                          "last_trade": last.timestamp, "prints": prints_seen, "bricks": bricks_seen,
@@ -216,13 +228,20 @@ def replay(paths: Sequence[Path], source: str, *, details: bool = False) -> dict
                                                              and last.timestamp.time() >= MAX_READ_TIME)})
     if not coverage:
         raise ValueError("sem negócios WIN na janela de 09:00 a 17:00")
-    return {
+    report = {
         "strategy": "pullback_renko_6r_mme_21_72", "source": source, "csv_sha256": hashes,
         "unit_of_exposure": "fraction_of_trade_prints", "coverage": coverage,
         "profiles": {label: asdict(profile) for label, profile in PROFILES.items()},
         "results": {label: summary(engine.audit, details=details) for label, engine in replays.items()},
         "status": "research_only", "profit_replay_verified": False, "live_ready": False,
     }
+    if alternative:
+        report["target_comparison"] = {
+            "fixed_target_points": TARGET_TICKS * TICK, "both_stop_points": STOP_TICKS * TICK,
+            "keltner_target": {"ema_bricks": 20, "atr_bricks": 20, "atr_multiple": 2.5, "fixed_at_order": True},
+            "keltner": {label: summary(engine.audit, details=details) for label, engine in alternative.items()},
+        }
+    return report
 
 
 def main() -> None:
@@ -231,11 +250,13 @@ def main() -> None:
     parser.add_argument("--source", required=True, help="origem e convenção da série")
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--details", action="store_true")
+    parser.add_argument("--compare-targets", action="store_true", help="compara alvo fixo e banda de Keltner")
     args = parser.parse_args()
     try:
         if len(args.csv) > MAX_CSV_FILES or args.report.suffix.lower() != ".json" or args.report.exists():
             raise ValueError("use até 90 CSVs e um caminho de relatório .json que ainda não exista")
-        result = replay(args.csv, provenance_label(args.source), details=args.details)
+        result = replay(args.csv, provenance_label(args.source), details=args.details,
+                        compare_targets=args.compare_targets)
         write_json(args.report, result)
         print(json.dumps({"sessions": len(result["coverage"]), "status": result["status"],
                           "report": str(args.report)}, ensure_ascii=False))

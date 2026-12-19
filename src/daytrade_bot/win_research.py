@@ -77,6 +77,7 @@ def gates(results: dict[str, dict]) -> dict[str, bool]:
 def evaluate(
     sessions: Sequence[Session], provenance: dict, validation_start: date, holdout_start: date,
     simulation: MonteCarloConfig, report_path: Path, *, details: bool = False, contextual: bool = False,
+    refined: bool = False,
 ) -> dict:
     selection_path = report_path.with_suffix(".selection.json")
     if report_path.suffix.lower() != ".json" or report_path.exists() or selection_path.exists():
@@ -93,8 +94,9 @@ def evaluate(
     if any(prev.day >= day.day for prev, day in zip(sessions, sessions[1:])):
         raise ValueError("sessões repetidas ou fora de ordem; cada data deve ocorrer em um único arquivo")
     reference_periods = {label: period(part) for label, part in blocks.items()}
-    development = prepare(blocks["development"], contextual=contextual)
-    validation = prepare(blocks["validation"], contextual=contextual)
+    contextual = contextual or refined
+    development = prepare(blocks["development"], contextual=contextual, refined=refined)
+    validation = prepare(blocks["validation"], contextual=contextual, refined=refined)
     comparisons, paths = {}, []
     for agent in AGENTS:
         comparison = {label: run_profiles(part, agent.key, contextual=contextual) for label, part in (
@@ -114,7 +116,7 @@ def evaluate(
         for results in comparisons[row.key].values() for summary_ in results.values()
     )), "caixa")
     frozen = {
-        "experiment": "wall_street_invest_win_v3" if contextual else "wall_street_invest_win_v2",
+        "experiment": f"wall_street_invest_win_v{4 if refined else 3 if contextual else 2}",
         "provenance": provenance,
         "asset": "WIN", "periods": reference_periods, "market_offset_minutes": WINDOW.offset_minutes,
         "window_open": WINDOW.start.isoformat(), "window_close": WINDOW.end.isoformat(),
@@ -132,9 +134,12 @@ def evaluate(
                              "minimum_directional_efficiency": TREND_EFFICIENCY,
                              "maximum_range_efficiency": RANGE_EFFICIENCY,
                              "cancel_invalidated_pending_breakout": True}
+    if refined:
+        frozen["context"]["rules"] = {**CONTEXT, "mme_keltner": "adx14_di"}
+        frozen["variant_reference"] = "docs/ESTUDO_PLAYLIST_WIN.md"
     write_json(selection_path, frozen)
     del development, validation
-    holdout = prepare(blocks["holdout"], contextual=contextual)
+    holdout = prepare(blocks["holdout"], contextual=contextual, refined=refined)
     outcomes = {agent.key: {profile: summary(result, details=details) for profile, result in
                             run_profiles(holdout, agent.key, contextual=contextual).items()} for agent in AGENTS}
     checks = gates(outcomes[selected]) if selected != "caixa" else None
@@ -154,7 +159,7 @@ def main() -> None:
     parser.add_argument("--validation-start", type=date.fromisoformat, required=True)
     parser.add_argument("--holdout-start", type=date.fromisoformat, required=True)
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--rules", choices=("contextual", "original"), default="contextual")
+    parser.add_argument("--rules", choices=("playlist", "contextual", "original"), default="contextual")
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--details", action="store_true", help="inclui operações período final no JSON")
     args = parser.parse_args()
@@ -171,7 +176,7 @@ def main() -> None:
                       "csv_sha256": hashes}
         report = evaluate(sessions, provenance, args.validation_start, args.holdout_start,
                           MonteCarloConfig(workers=args.workers), args.report, details=args.details,
-                          contextual=args.rules == "contextual")
+                          contextual=args.rules == "contextual", refined=args.rules == "playlist")
         print(json.dumps({"selected": report["selected_before_holdout"], "status": report["status"],
                           "report": str(args.report)}, ensure_ascii=False))
     except (csv.Error, ValueError, OSError) as error:

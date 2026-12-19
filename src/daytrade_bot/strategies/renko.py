@@ -52,13 +52,20 @@ class PullbackRenko:
         self.count = 0
         self.side = 0
         self.trend_started: datetime | None = None
+        self.last_close: int | None = None
+        self.atr: float | None = None
 
     def update(self, bricks: tuple[Brick, ...], stamp: datetime, price: int) -> tuple[int, int] | None:
         for brick in bricks:
             self.count += 1
-            for length in (12, 21, 26, 72):
+            for length in (12, 20, 21, 26, 72):
                 previous = self.means.get(length, brick.close)
                 self.means[length] = previous + 2 * (brick.close - previous) / (length + 1)
+            if self.last_close is None:
+                self.last_close = brick.opening
+            span = max(brick.close, brick.opening, self.last_close) - min(brick.close, brick.opening, self.last_close)
+            self.atr = span if self.atr is None else self.atr + (span - self.atr) / 20
+            self.last_close = brick.close
             gap = self.means[21] - self.means[72]
             trend = (gap > 0) - (gap < 0)
             if self.count < 72:
@@ -72,3 +79,9 @@ class PullbackRenko:
         if min(self.side * (fast - slow), self.side * (price - limit)) <= 0:
             return None
         return self.side, limit
+
+    def keltner_target(self, side: int) -> int:
+        if self.atr is None:
+            raise ValueError("aguarde o primeiro tijolo para calcular Keltner")
+        band = self.means[20] + side * 2.5 * self.atr
+        return math.floor(band) if side > 0 else math.ceil(band)

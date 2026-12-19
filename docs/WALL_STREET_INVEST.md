@@ -88,6 +88,27 @@ python -m daytrade_bot.win_research --csv data/win-2022.csv --csv data/win-2023.
 
 O comando usa a versão contextual por padrão e aceita `--rules original` para repetir a versão anterior. Registra a escolha em `wsi-meu-teste.selection.json` antes de simular o período final. O relatório com `--details` inclui entradas, saídas e P&L por operação para conferir no Replay. Informe um período final que tenha ficado fora dos experimentos anteriores ao reproduzir a validação.
 
+Use `--rules playlist` para a variante de cada agente descrita no [estudo](ESTUDO_PLAYLIST_WIN.md). O filtro com ADX substitui o contexto de eficiência para MME e Keltner. Os outros nove preservam o filtro contextual. A versão contextual continua como referência no mesmo simulador.
+
+### Diagnóstico das variantes da playlist
+
+As variantes rodaram nas mesmas 1.223 sessões do BTG, com 419 no bloco final de 2024–2025 já utilizado nas rodadas anteriores. O Monte Carlo manteve caixa na validação de 2023. O teste local foi diagnóstico e o pacote usado não traz os negócios individuais necessários para o Renko 6R.
+
+| Agente | Operações base | Líquido base | Operações estresse | Líquido estresse |
+|---|---:|---:|---:|---:|
+| MME e Keltner com ADX | 16 | −R$ 316 | 31 | −R$ 383 |
+| MME, MACD, HiLo e VWAP com volume | 5 | +R$ 42 | 4 | +R$ 48 |
+| HiLo e reteste de VWAP | 19 | −R$ 74 | 15 | −R$ 159 |
+| MME deslocada com ordem limitada | 5 | +R$ 17 | 1 | +R$ 24 |
+| Rompimento de candle com filtro ATR | 91 | −R$ 1.492 | 77 | −R$ 1.681 |
+| Martelo com confirmação e Fibonacci | 8 | +R$ 213 | 7 | +R$ 269 |
+| Engolfo próximo de extremo da sessão | 55 | +R$ 134 | 53 | −R$ 200 |
+| Retorno à média com CCI | 0 | R$ 0 | 3 | −R$ 20 |
+| 9.1 com recuperação do estocástico | 3 | +R$ 31 | 2 | −R$ 4 |
+| IFR9 e rompimento de média | 265 | −R$ 2.469 | 247 | −R$ 2.867 |
+
+O martelo com confirmação teve o maior saldo positivo em estresse, com sete operações. O protocolo exige 30 por perfil e uma amostra inédita para avaliação.
+
 ## Conferir no Profit em simulação
 
 1. No Replay, solicite o contrato com vencimento correspondente à data do histórico. Selecione a conta **Simulador** e o gráfico M1, M5 ou M15 indicado. Inicie no começo da sessão para carregar o aquecimento e alinhar os candles ao horário de Brasília. [Replay e contas na Nelogica](https://ajuda.nelogica.com.br/hc/pt-br/articles/8865257831195-Como-utilizar-a-Automa%C3%A7%C3%A3o-de-Estrat%C3%A9gias).
