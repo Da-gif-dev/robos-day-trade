@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, time, timedelta
 from typing import Sequence
 
@@ -12,6 +12,7 @@ from .market_data import Session, SessionSpec
 from .replay import AuditAgent, RoundTrip, SessionAudit
 from .strategies.masuda import AGENTS, TICK, Features, Signal, aggregate
 from .strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures
+from .strategies.win_tutorials import TUTORIAL_AGENTS, TutorialFeatures
 
 WINDOW = SessionSpec(start=time(9), end=time(17))
 REAL_PER_TICK = 1
@@ -102,8 +103,15 @@ def context_allows(key: str, signal: Signal, regime: tuple[int, float]) -> bool:
     return expected == direction and efficiency >= TREND_EFFICIENCY
 
 
-def prepare(sessions: Sequence[Session], *, contextual: bool = False, refined: bool = False) -> tuple[PreparedDay, ...]:
-    agents = REFINED_AGENTS if refined else AGENTS
+def prepare(
+    sessions: Sequence[Session], *, contextual: bool = False, refined: bool = False,
+    signal_minutes: int | None = None, tutorials: bool = False,
+) -> tuple[PreparedDay, ...]:
+    agents = TUTORIAL_AGENTS if tutorials else REFINED_AGENTS if refined else AGENTS
+    if signal_minutes not in (None, 1, 2, 5):
+        raise ValueError("compare sinais dos agentes em 1, 2 ou 5 minutos")
+    if signal_minutes is not None:
+        agents = tuple(replace(agent, minutes=signal_minutes) for agent in agents)
     prepared = []
     for session in sessions:
         if len(session.candles) != WINDOW.bars or (prepared and session.day <= prepared[-1].session.day):
@@ -113,8 +121,9 @@ def prepare(sessions: Sequence[Session], *, contextual: bool = False, refined: b
         signals = {}
         dma_slope = None
         for minutes in {agent.minutes for agent in agents}:
-            features = (RefinedFeatures if refined else Features)(aggregate(candles, minutes))
-            if refined and minutes == 5:
+            bars = aggregate(candles, minutes)
+            features = TutorialFeatures(bars, minutes) if tutorials else (RefinedFeatures if refined else Features)(bars)
+            if refined and any(agent.key == "mme_deslocada" and agent.minutes == minutes for agent in agents):
                 line = features.ema[9]
                 dma_slope = {(i + 1) * minutes: line[i] - line[i - 1] for i in range(1, len(line))}
             for agent in agents:
@@ -201,7 +210,7 @@ def close_position(position: Position, raw: int, stamp: datetime, reason: str, c
 
 
 def run(days: Sequence[PreparedDay], key: str, costs: Costs, *, contextual: bool = False) -> AuditAgent:
-    agent = next(agent for agent in AGENTS if agent.key == key)
+    agent = next(agent for agent in (*AGENTS, *TUTORIAL_AGENTS) if agent.key == key)
     audit = AuditAgent(INITIAL_CASH)
     cash = INITIAL_CASH
     for day in days:

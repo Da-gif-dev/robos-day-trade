@@ -16,6 +16,7 @@ from .monte_carlo import CandidatePath, MonteCarloAgent, MonteCarloConfig
 from .replay import AuditAgent
 from .research import bootstrap_mean_interval, period
 from .strategies.masuda import AGENTS, TICK
+from .strategies.win_tutorials import TUTORIAL_AGENTS
 from .win_replay import (
     BASE, CONTEXT, CONTEXT_MINUTES, RANGE_EFFICIENCY, STRESS, TREND_EFFICIENCY, WINDOW, DAILY_LOSS,
     EQUITY_FLOOR, INITIAL_CASH, MAX_CHASE_TICKS, MAX_NOTIONAL, MAX_TRADES, REAL_PER_TICK, TRADE_RISK,
@@ -25,6 +26,7 @@ from .win_replay import (
 PROFILES = {"base": BASE, "stress": STRESS}
 MIN_SESSIONS = 60
 MIN_TRADES = 30
+COMPARE_MINUTES = (1, 2, 5)
 
 
 def write_json(path: Path, payload: dict) -> None:
@@ -74,16 +76,22 @@ def gates(results: dict[str, dict]) -> dict[str, bool]:
     }
 
 
+def candidate_key(key: str, frame: int | None) -> str:
+    return key if frame is None else f"{key}_m{frame}"
+
+
 def evaluate(
     sessions: Sequence[Session], provenance: dict, validation_start: date, holdout_start: date,
     simulation: MonteCarloConfig, report_path: Path, *, details: bool = False, contextual: bool = False,
-    refined: bool = False,
+    refined: bool = False, compare_timeframes: bool = False, tutorials: bool = False,
 ) -> dict:
     selection_path = report_path.with_suffix(".selection.json")
     if report_path.suffix.lower() != ".json" or report_path.exists() or selection_path.exists():
         raise ValueError("escolha um novo caminho terminado em .json para registrar o teste")
     if not validation_start < holdout_start:
         raise ValueError("a validação deve vir antes da amostra final")
+    if tutorials and (contextual or refined or compare_timeframes):
+        raise ValueError("as duas aulas M2/M5 usam periodicidades e filtros próprios")
     blocks = {
         "development": [day for day in sessions if day.day < validation_start],
         "validation": [day for day in sessions if validation_start <= day.day < holdout_start],
@@ -95,22 +103,31 @@ def evaluate(
         raise ValueError("sessões repetidas ou fora de ordem; cada data deve ocorrer em um único arquivo")
     reference_periods = {label: period(part) for label, part in blocks.items()}
     contextual = contextual or refined
-    development = prepare(blocks["development"], contextual=contextual, refined=refined)
-    validation = prepare(blocks["validation"], contextual=contextual, refined=refined)
+    check_pending = contextual or tutorials
+    frames = COMPARE_MINUTES if compare_timeframes else (None,)
+    agents = TUTORIAL_AGENTS if tutorials else AGENTS
+    setup = {"contextual": contextual, "refined": refined, "tutorials": tutorials}
     comparisons, paths = {}, []
-    for agent in AGENTS:
-        comparison = {label: run_profiles(part, agent.key, contextual=contextual) for label, part in (
-            ("development", development), ("validation", validation),
-        )}
-        audit = comparison["validation"]
-        paths.append(CandidatePath(agent.key, *(
-            tuple(day.net_pnl * 100 / INITIAL_CASH for day in audit[profile].sessions) for profile in PROFILES
-        )))
-        comparisons[agent.key] = {
-            label: {profile: summary(result) for profile, result in results.items()}
-            for label, results in comparison.items()
-        }
-    ranking = MonteCarloAgent(simulation).rank(paths, (len(validation),))
+    candidates = {}
+    for frame in frames:
+        development = prepare(blocks["development"], signal_minutes=frame, **setup)
+        validation = prepare(blocks["validation"], signal_minutes=frame, **setup)
+        for agent in agents:
+            key = candidate_key(agent.key, frame)
+            candidates[key] = (agent.key, frame)
+            comparison = {label: run_profiles(part, agent.key, contextual=check_pending) for label, part in (
+                ("development", development), ("validation", validation),
+            )}
+            audit = comparison["validation"]
+            paths.append(CandidatePath(key, *(
+                tuple(day.net_pnl * 100 / INITIAL_CASH for day in audit[profile].sessions) for profile in PROFILES
+            )))
+            comparisons[key] = {
+                label: {profile: summary(result) for profile, result in results.items()}
+                for label, results in comparison.items()
+            }
+        del development, validation
+    ranking = MonteCarloAgent(simulation).rank(paths, (len(blocks["validation"]),))
     selected = next((row.key for row in ranking if row.score_p05 > 0 and all(
         summary_["net_pnl"] > 0 and summary_["trades"] >= MIN_TRADES
         for results in comparisons[row.key].values() for summary_ in results.values()
@@ -120,7 +137,7 @@ def evaluate(
         "provenance": provenance,
         "asset": "WIN", "periods": reference_periods, "market_offset_minutes": WINDOW.offset_minutes,
         "window_open": WINDOW.start.isoformat(), "window_close": WINDOW.end.isoformat(),
-        "agents": [{"name": agent.key, "minutes": agent.minutes, "warmup": agent.warmup} for agent in AGENTS],
+        "agents": [{"name": agent.key, "minutes": agent.minutes, "warmup": agent.warmup} for agent in agents],
         "capital_brl": INITIAL_CASH, "tick_points": TICK, "tick_value_brl": REAL_PER_TICK,
         "limits": {"contracts": 1, "daily_trades": MAX_TRADES, "trade_risk_brl": TRADE_RISK,
                    "daily_loss_brl": DAILY_LOSS, "notional_brl": MAX_NOTIONAL, "equity_floor_brl": EQUITY_FLOOR,
@@ -137,15 +154,39 @@ def evaluate(
     if refined:
         frozen["context"]["rules"] = {**CONTEXT, "mme_keltner": "adx14_di"}
         frozen["variant_reference"] = "docs/ESTUDO_PLAYLIST_WIN.md"
+    if tutorials:
+        frozen["experiment"] = "win_tutorials_atom_m2_masuda_m5"
+        frozen["cancel_invalidated_pending_breakout"] = True
+    if compare_timeframes:
+        frozen["experiment"] += "_m1_m2_m5"
+        frozen["timeframes"] = {"signal_minutes": COMPARE_MINUTES, "execution_minutes": 1,
+                                "indicator_periods": "same_number_of_candles",
+                                "pending_order_minutes": "held_at_each_agents_original_value"}
+        frozen["candidates"] = {key: {"agent": agent, "signal_minutes": frame}
+                                for key, (agent, frame) in candidates.items()}
     write_json(selection_path, frozen)
-    del development, validation
-    holdout = prepare(blocks["holdout"], contextual=contextual, refined=refined)
-    outcomes = {agent.key: {profile: summary(result, details=details) for profile, result in
-                            run_profiles(holdout, agent.key, contextual=contextual).items()} for agent in AGENTS}
+    outcomes = {}
+    for frame in frames:
+        holdout = prepare(blocks["holdout"], signal_minutes=frame, **setup)
+        outcomes.update({
+            candidate_key(agent.key, frame): {profile: summary(result, details=details) for profile, result in
+                                              run_profiles(holdout, agent.key, contextual=check_pending).items()}
+            for agent in agents
+        })
+        del holdout
     checks = gates(outcomes[selected]) if selected != "caixa" else None
+    if compare_timeframes and checks is not None:
+        agent, frame = candidates[selected]
+        index = COMPARE_MINUTES.index(frame)
+        neighbors = [other for j, other in enumerate(COMPARE_MINUTES) if abs(j - index) == 1]
+        checks["positive_in_an_adjacent_timeframe"] = any(
+            all(m["net_pnl"] > 0 and m["trades"] >= MIN_TRADES
+                for m in outcomes[candidate_key(agent, other)].values()) for other in neighbors
+        )
     passed = bool(checks) and all(checks.values()) and not provenance.get("holdout_reuse")
     result = {**frozen, "holdout_is_diagnostic_for_unselected": True, "holdout": outcomes,
               "selected_strategy_gates": checks, "parameters_sensitivity_tested": False,
+              "timeframe_sensitivity_tested": compare_timeframes,
               "status": "confirm_on_fresh_paper_data" if passed else "research_only", "live_ready": False}
     write_json(report_path, result)
     return result
@@ -159,7 +200,8 @@ def main() -> None:
     parser.add_argument("--validation-start", type=date.fromisoformat, required=True)
     parser.add_argument("--holdout-start", type=date.fromisoformat, required=True)
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--rules", choices=("playlist", "contextual", "original"), default="contextual")
+    parser.add_argument("--rules", choices=("playlist", "contextual", "original", "aulas-m2-m5"), default="contextual")
+    parser.add_argument("--compare-timeframes", action="store_true", help="testa sinais M1, M2 e M5 nos mesmos pregões")
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--details", action="store_true", help="inclui operações período final no JSON")
     args = parser.parse_args()
@@ -176,7 +218,8 @@ def main() -> None:
                       "csv_sha256": hashes}
         report = evaluate(sessions, provenance, args.validation_start, args.holdout_start,
                           MonteCarloConfig(workers=args.workers), args.report, details=args.details,
-                          contextual=args.rules == "contextual", refined=args.rules == "playlist")
+                          contextual=args.rules == "contextual", refined=args.rules == "playlist",
+                          compare_timeframes=args.compare_timeframes, tutorials=args.rules == "aulas-m2-m5")
         print(json.dumps({"selected": report["selected_before_holdout"], "status": report["status"],
                           "report": str(args.report)}, ensure_ascii=False))
     except (csv.Error, ValueError, OSError) as error:

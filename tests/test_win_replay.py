@@ -5,6 +5,7 @@ from daytrade_bot.domain import Candle, Side
 from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import AGENTS, Features, Signal, aggregate
 from daytrade_bot.strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures, confirmed_hammer
+from daytrade_bot.strategies.win_tutorials import TUTORIAL_AGENTS, TutorialFeatures, weighted_average
 from daytrade_bot.win_replay import BASE, STRESS, WINDOW, PreparedDay, Prices, context_allows, regime_at, run, ticks
 
 
@@ -103,6 +104,27 @@ class WinReplayTest(unittest.TestCase):
                 complete = agent.signals(cls(aggregate(bars, agent.minutes)))
                 prefix = agent.signals(cls(aggregate(bars[:split], agent.minutes)))
                 self.assertEqual(prefix, {at: s for at, s in complete.items() if at <= split})
+
+    def test_signal_candle_aggregation_and_tutorials_use_only_closed_groups(self):
+        self.assertAlmostEqual(weighted_average((100, 105, 110)), 106.6666666667)
+        bars = []
+        for i in range(480):
+            open_ = 150_000 + i * 10 + (i % 13 - 6) * 15
+            bars.append(Candle(self.start + timedelta(minutes=i), open_, open_ + 25,
+                               open_ - 15, open_ + 10, 100 + i % 7))
+        for minutes in (2, 5):
+            with self.subTest(minutes=minutes):
+                group = aggregate(bars[:minutes + 1], minutes)
+                self.assertEqual(len(group), 1)
+                self.assertEqual(group[0].open, bars[0].open)
+                self.assertEqual(group[0].close, bars[minutes - 1].close)
+                self.assertEqual(group[0].volume, sum(bar.volume for bar in bars[:minutes]))
+                agent = next(agent for agent in TUTORIAL_AGENTS if agent.minutes == minutes)
+                split = 373
+                full = agent.signals(TutorialFeatures(aggregate(bars, minutes), minutes))
+                prefix = agent.signals(TutorialFeatures(aggregate(bars[:split], minutes), minutes))
+                self.assertEqual(prefix, {at: signal for at, signal in full.items() if at <= split})
+                self.assertTrue(all(at % minutes == 0 for at in full))
 
 
 if __name__ == "__main__":
