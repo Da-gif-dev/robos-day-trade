@@ -2,6 +2,8 @@
 
 O estudo usa dez agentes determinísticos de compra e venda no mini-índice da B3. As fontes são aulas e materiais públicos do canal do Prof. Marcos Masuda. A equipe da escola informa milhares de publicações. Este levantamento cobre as famílias abaixo. As confirmações, os níveis e os parâmetros marcados como escolhas da pesquisa tornam os exemplos reproduzíveis. [Canal Wall Street Invest](https://www.youtube.com/@wallstreetinvest) e [programa publicado](https://ead.wallstreetinvest.com.br/curso/programa-formacao-day-trade).
 
+O [estudo da playlist](ESTUDO_PLAYLIST_WIN.md) registra a cobertura do catálogo, as novas transcrições e as variantes a comparar para cada agente.
+
 ## Regras e fontes
 
 MME significa média móvel exponencial. Os gráficos M5 e M15 são formados de cinco e quinze candles M1 completos. A regra de venda espelha a de compra. Quando a tabela menciona rompimento, o gatilho fica um tick além do extremo do candle de sinal, com validade de dois candles do gráfico a partir da primeira oportunidade de execução.
