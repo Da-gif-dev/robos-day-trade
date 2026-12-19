@@ -78,7 +78,7 @@ def evaluate(
     simulation: MonteCarloConfig, report_path: Path, *, details: bool = False,
 ) -> dict:
     selection_path = report_path.with_suffix(".selection.json")
-    if report_path.exists() or selection_path.exists() or selection_path == report_path:
+    if report_path.suffix.lower() != ".json" or report_path.exists() or selection_path.exists():
         raise ValueError("escolha um novo caminho terminado em .json para registrar o teste")
     if not validation_start < holdout_start:
         raise ValueError("a validação deve vir antes da amostra final")
@@ -113,7 +113,7 @@ def evaluate(
         for results in comparisons[row.key].values() for summary_ in results.values()
     )), "caixa")
     frozen = {
-        "experiment": "wall_street_invest_win_v1", "provenance": provenance,
+        "experiment": "wall_street_invest_win_v2", "provenance": provenance,
         "asset": "WIN", "periods": reference_periods, "market_offset_minutes": WINDOW.offset_minutes,
         "window_open": WINDOW.start.isoformat(), "window_close": WINDOW.end.isoformat(),
         "agents": [{"name": agent.key, "minutes": agent.minutes, "warmup": agent.warmup} for agent in AGENTS],

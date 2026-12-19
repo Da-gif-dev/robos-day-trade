@@ -43,9 +43,12 @@ class Features:
     def __init__(self, bars: Sequence[Candle]) -> None:
         self.bars = bars
         closes = [bar.close for bar in bars]
-        self.ema = {n: ema(closes, n) for n in (5, 7, 9, 12, 20, 21, 26, 72)}
+        self.ema = {n: ema(closes, n) for n in (5, 7, 9, 12, 20, 21, 26, 55, 72)}
         macd = [fast - slow for fast, slow in zip(self.ema[12], self.ema[26])]
         self.macd = [value - smooth for value, smooth in zip(macd, ema(macd, 9))]
+        crossover_macd = [fast - slow for fast, slow in zip(self.ema[26], self.ema[55])]
+        self.crossover_histogram = [value - smooth for value, smooth in zip(crossover_macd, ema(crossover_macd, 9))]
+        self.crossover_histogram_ema = ema(self.crossover_histogram, 9)
         previous = [closes[0], *closes[:-1]]
         delta = [close - prior for close, prior in zip(closes, previous)]
         self.atr = ema([max(bar.high, prior) - min(bar.low, prior)
@@ -53,20 +56,12 @@ class Features:
         gains = ema([max(change, 0) for change in delta], 14, wilder=True)
         losses = ema([max(-change, 0) for change in delta], 14, wilder=True)
         self.rsi = [100 * up / (up + down) if up + down else 50.0 for up, down in zip(gains, losses)]
-        self.hilo: list[int] = []
+        self.hilo = {n: hilo_direction(bars, n) for n in (5, 9)}
         self.vwap: list[float] = []
         self.vwap_sd: list[float] = []
         raw_k = []
         weight = center = moment = 0.0
-        trend = 0
         for i, bar in enumerate(bars):
-            if i >= 3:
-                prior3 = bars[i - 3:i]
-                if bar.close > fmean(item.high for item in prior3):
-                    trend = 1
-                elif bar.close < fmean(item.low for item in prior3):
-                    trend = -1
-            self.hilo.append(trend)
             if bar.volume:
                 price = (bar.high + bar.low + bar.close) / 3
                 gap = price - center
@@ -81,6 +76,19 @@ class Features:
             raw_k.append(100 * (bar.close - low) / (high - low) if high != low else 50.0)
         self.k = [fmean(raw_k[max(0, i - 2):i + 1]) for i in range(len(bars))]
         self.d = [fmean(self.k[max(0, i - 2):i + 1]) for i in range(len(bars))]
+
+
+def hilo_direction(bars: Sequence[Candle], length: int) -> list[int]:
+    state = [0] * length
+    trend = 0
+    for i in range(length, len(bars)):
+        prior = bars[i - length:i]
+        if bars[i].close > fmean(bar.high for bar in prior):
+            trend = 1
+        elif bars[i].close < fmean(bar.low for bar in prior):
+            trend = -1
+        state.append(trend)
+    return state[:len(bars)]
 
 
 def cross(previous: float, current: float) -> int:
@@ -108,31 +116,45 @@ def strength(bar: Candle, direction: int) -> bool:
 
 
 def keltner_cross(f: Features, i: int) -> Signal | None:
-    bar = f.bars[i]
     side = ema_cross(f, i, 5, 21)
-    if not side or side * (f.ema[21][i] - f.ema[72][i]) <= 0:
+    trend = f.ema[72]
+    if not side or min(side * (f.ema[21][i] - trend[i]), side * (trend[i] - trend[i - 5])) <= 0:
         return None
     center = f.ema[20][i]
-    band = center + side * 2.5 * f.atr[i]
-    stop = min(bar.low, center) - TICK if side == 1 else max(bar.high, center) + TICK
-    return Signal(side, stop, target=band)
+    width = 2.5 * f.atr[i]
+    return Signal(side, center - side * (width + TICK), target=center + side * width)
+
+
+def next_vwap_level(f: Features, i: int, side: int) -> float | None:
+    center, width = f.vwap[i], f.vwap_sd[i]
+    if width <= 0:
+        return None
+    offset = side * (f.bars[i].close - center)
+    for multiple in (-1, 0, 1, 2):
+        if multiple * width > offset:
+            return center + side * multiple * width
+    return None
 
 
 def macd_cross(f: Features, i: int) -> Signal | None:
     side = ema_cross(f, i, 5, 21)
     bar = f.bars[i]
-    if side and f.vwap[i] and f.hilo[i] == side and min(side * f.macd[i], side * (bar.close - f.vwap[i])) > 0:
-        return Signal(side, candle_stop(bar, side))
-    return None
+    hist = f.crossover_histogram[i]
+    if (not side or f.hilo[5][i] != side or not strength(bar, side)
+            or side * hist < 10 or side * (hist - f.crossover_histogram_ema[i]) <= 0):
+        return None
+    target = next_vwap_level(f, i, side)
+    return Signal(side, candle_stop(bar, side), candle_trigger(bar, side), target) if target else None
 
 
 def hilo_vwap(f: Features, i: int) -> Signal | None:
-    side = f.hilo[i]
+    trend = f.hilo[9]
+    side = trend[i]
     bar = f.bars[i]
-    center, sd = f.vwap[i], f.vwap_sd[i]
-    if side and side != f.hilo[i - 1] and sd > 0 and 0 < side * (bar.close - center) < sd:
-        return Signal(side, candle_stop(bar, side), target=center + side * 2 * sd)
-    return None
+    if not side or side != trend[i - 1] or side == trend[i - 2] or side * (bar.close - bar.open) <= 0:
+        return None
+    target = next_vwap_level(f, i, side)
+    return Signal(side, candle_stop(bar, side), target=target) if target else None
 
 
 def dma_pullback(f: Features, i: int) -> Signal | None:
@@ -232,9 +254,9 @@ class StrategyAgent:
 
 
 AGENTS = (
-    StrategyAgent("mme_keltner", 5, 73, keltner_cross),
-    StrategyAgent("mme_macd_hilo_vwap", 5, 35, macd_cross),
-    StrategyAgent("hilo_vwap_bandas", 5, 20, hilo_vwap),
+    StrategyAgent("mme_keltner", 1, 73, keltner_cross),
+    StrategyAgent("mme_macd_hilo_vwap", 1, 65, macd_cross),
+    StrategyAgent("hilo_vwap_bandas", 1, 20, hilo_vwap),
     StrategyAgent("mme_deslocada", 5, 35, dma_pullback),
     StrategyAgent("rompimento_candle", 15, 22, candle_breakout),
     StrategyAgent("martelo_fibonacci", 5, 15, hammer_fib),
