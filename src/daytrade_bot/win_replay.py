@@ -12,7 +12,7 @@ from .market_data import Session, SessionSpec
 from .replay import AuditAgent, RoundTrip, SessionAudit
 from .strategies.masuda import AGENTS, TICK, Features, Signal, aggregate
 from .strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures
-from .strategies.win_tutorials import TUTORIAL_AGENTS, TutorialFeatures
+from .strategies.win_tutorials import FILTERED_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures
 
 WINDOW = SessionSpec(start=time(9), end=time(17))
 REAL_PER_TICK = 1
@@ -105,9 +105,11 @@ def context_allows(key: str, signal: Signal, regime: tuple[int, float]) -> bool:
 
 def prepare(
     sessions: Sequence[Session], *, contextual: bool = False, refined: bool = False,
-    signal_minutes: int | None = None, tutorials: bool = False,
+    signal_minutes: int | None = None, tutorials: bool = False, filtered_tutorials: bool = False,
 ) -> tuple[PreparedDay, ...]:
     agents = TUTORIAL_AGENTS if tutorials else REFINED_AGENTS if refined else AGENTS
+    if filtered_tutorials:
+        agents = (*TUTORIAL_AGENTS, *FILTERED_TUTORIAL_AGENTS)
     if signal_minutes not in (None, 1, 2, 5):
         raise ValueError("compare sinais dos agentes em 1, 2 ou 5 minutos")
     if signal_minutes is not None:
@@ -122,7 +124,11 @@ def prepare(
         dma_slope = None
         for minutes in {agent.minutes for agent in agents}:
             bars = aggregate(candles, minutes)
-            features = TutorialFeatures(bars, minutes) if tutorials else (RefinedFeatures if refined else Features)(bars)
+            if tutorials or filtered_tutorials:
+                context_m5 = aggregate(candles, 5) if filtered_tutorials and minutes == 2 else ()
+                features = TutorialFeatures(bars, minutes, context_m5=context_m5)
+            else:
+                features = (RefinedFeatures if refined else Features)(bars)
             if refined and any(agent.key == "mme_deslocada" and agent.minutes == minutes for agent in agents):
                 line = features.ema[9]
                 dma_slope = {(i + 1) * minutes: line[i] - line[i - 1] for i in range(1, len(line))}
@@ -210,7 +216,7 @@ def close_position(position: Position, raw: int, stamp: datetime, reason: str, c
 
 
 def run(days: Sequence[PreparedDay], key: str, costs: Costs, *, contextual: bool = False) -> AuditAgent:
-    agent = next(agent for agent in (*AGENTS, *TUTORIAL_AGENTS) if agent.key == key)
+    agent = next(agent for agent in (*AGENTS, *TUTORIAL_AGENTS, *FILTERED_TUTORIAL_AGENTS) if agent.key == key)
     audit = AuditAgent(INITIAL_CASH)
     cash = INITIAL_CASH
     for day in days:

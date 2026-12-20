@@ -1,11 +1,13 @@
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from daytrade_bot.domain import Candle, Side
 from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import AGENTS, Features, Signal, aggregate
 from daytrade_bot.strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures, confirmed_hammer
-from daytrade_bot.strategies.win_tutorials import TUTORIAL_AGENTS, TutorialFeatures, weighted_average
+from daytrade_bot.strategies.win_tutorials import FILTERED_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures, weighted_average
+from daytrade_bot.win_research import LAST_REUSED_WIN, require_unseen_holdout
 from daytrade_bot.win_replay import BASE, STRESS, WINDOW, PreparedDay, Prices, context_allows, regime_at, run, ticks
 
 
@@ -125,6 +127,22 @@ class WinReplayTest(unittest.TestCase):
                 prefix = agent.signals(TutorialFeatures(aggregate(bars[:split], minutes), minutes))
                 self.assertEqual(prefix, {at: signal for at, signal in full.items() if at <= split})
                 self.assertTrue(all(at % minutes == 0 for at in full))
+
+    def test_m2_confirmation_waits_for_the_m5_candle_to_close(self):
+        agent = FILTERED_TUTORIAL_AGENTS[0]
+        bars = tuple(Candle(self.start + timedelta(minutes=2 * i), 1000, 1010, 990, 1005, 100)
+                     for i in range(58))
+        features = TutorialFeatures(bars, 2)
+        features.trend_m5 = [0] * 21 + [1, -1]
+        setup = Signal(1, stop=990, trigger=1015)
+        with patch("daytrade_bot.strategies.win_tutorials.aligned_pullback", return_value=setup):
+            # O M5 seguinte só fecha às 10h55, entre estes dois fechamentos M2.
+            self.assertEqual(agent.signals(features), {114: setup})
+
+    def test_fresh_holdout_rejects_unseen_claim_for_previous_archive(self):
+        with self.assertRaises(ValueError):
+            require_unseen_holdout(LAST_REUSED_WIN, LAST_REUSED_WIN - timedelta(days=1))
+        require_unseen_holdout(LAST_REUSED_WIN + timedelta(days=1), LAST_REUSED_WIN)
 
 
 if __name__ == "__main__":

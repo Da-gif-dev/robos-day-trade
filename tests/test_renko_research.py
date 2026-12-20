@@ -1,4 +1,5 @@
 import csv
+import json
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -65,6 +66,14 @@ class RenkoResearchTest(unittest.TestCase):
         self.assertIsNone(competing.position)
         self.assertEqual(competing.audit.trades[0].exit.price, 30_010 * 5)
 
+    def test_expiry_is_checked_before_filling_at_five_minutes(self):
+        limit = TickReplay(PROFILES["base"], limit_lifetime=timedelta(minutes=5))
+        limit.replace_limit((1, 30_000), self.trade(0, 30_010))
+        limit.replace_limit((1, 30_000), self.trade(299, 30_010))
+        limit.observe(self.trade(300, 29_998))
+        self.assertIsNone(limit.position)
+        self.assertEqual(limit.audit.rejections, {"limite_expirado": 1})
+
     def test_replay_consumes_sorted_prints_and_reports_completed_bricks(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "ticks.csv"
@@ -82,6 +91,24 @@ class RenkoResearchTest(unittest.TestCase):
         self.assertEqual(result["results"]["base"]["net_pnl"], 29)
         self.assertEqual(result["target_comparison"]["both_stop_points"], 100)
         self.assertEqual(result["target_comparison"]["keltner"]["base"]["trades"], 1)
+        self.assertEqual(result["status"], "research_only")
+
+    def test_selection_uses_only_previous_window_and_rejects_incomplete_sessions(self):
+        second_day = self.start + timedelta(days=1)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "ticks.csv"
+            lock = Path(folder) / "ticks.selection.json"
+            with path.open("w", encoding="utf-8", newline="") as out:
+                writer = csv.writer(out)
+                writer.writerow(("timestamp", "symbol", "price", "quantity"))
+                for stamp in (self.start, second_day):
+                    writer.writerow((stamp.isoformat(), "WING26", 150_000, 1))
+            result = replay((path,), "synthetic", holdout_start=second_day.date(),
+                            fresh_after=self.start.date(), selection_path=lock)
+            selection = json.loads(lock.read_text(encoding="utf-8"))
+        self.assertEqual(selection["sessions"], 1)
+        self.assertEqual(selection["selected"], "caixa")
+        self.assertFalse(result["chronological"]["holdout_coverage_ok"])
         self.assertEqual(result["status"], "research_only")
 
 

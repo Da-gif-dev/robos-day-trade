@@ -29,6 +29,21 @@ No programa, 1R é a distância entre a entrada simulada e o stop em pontos, ant
 
 A aula do Stormer exemplifica marcar a faixa do pregão anterior, observar a reação a ela e calcular o risco até a mínima. Serve como referência para estudar onde ocorrem rompimentos e falhas de rompimento. Usar a máxima ou mínima do dia anterior como filtro em outro teste exige dados da sessão inteira e controle de vencimento. [Aula do Stormer, 22:42–25:16](https://www.youtube.com/watch?v=9ZXEr5b2q8I&t=1362s).
 
+## Filtros experimentais em M2 e M5
+
+O pullback M2 mantém as entradas e saídas da Atom e pede confirmação no último M5 já fechado. São necessários 22 candles M5. Para compra, a MME 9 de M5 deve subir e ficar acima da MME 21. Para venda, a condição se inverte. O pivô M5 mantém o sinal de Masuda e exige que o volume da barra de confirmação ultrapasse a média aritmética dos 21 candles anteriores. O cálculo lê a coluna `volume` do CSV na unidade fornecida. A aula inspira as duas hipóteses com uma combinação diferente de tempos e volume financeiro. [Aula sobre confirmação e volume](https://www.youtube.com/watch?v=14shqWFPKi0&t=120s).
+
+As duas versões de referência e as duas versões filtradas foram comparadas em 1.223 sessões do BTG-ATS-A26. A seleção usou desenvolvimento em 2020–2022 e validação em 2023. A rodada manteve caixa. Estes resultados dos 419 pregões de 02/01/2024 a 28/11/2025 são diagnósticos, com datas já consultadas. Valores líquidos para um contrato em simulações independentes. [Dados BTG-ATS-A26](https://alphalab.btgpactual.com/datasets/publication:7a74b3ae-90e0-4393-b1e0-01e61c0bedba).
+
+| Versão | Operações e P&L base | Operações e P&L sob estresse |
+|---|---:|---:|
+| Pullback M2 de referência | 1.307 · −R$ 5.658 | 543 · −R$ 4.107 |
+| Pullback M2 com contexto M5 | 644 · −R$ 3.286 | 256 · −R$ 2.549 |
+| Pivô M5 de referência | 160 · −R$ 1.725 | 155 · −R$ 2.345 |
+| Pivô M5 com filtro de volume | 39 · −R$ 432 | 38 · −R$ 662 |
+
+Os filtros reduziram o total de operações e as perdas acumuladas. Nenhuma das quatro versões ficou positiva nos cenários testados. A próxima confirmação depende de pregões inéditos.
+
 ## Reproduzir
 
 ```powershell
@@ -41,3 +56,5 @@ python -m daytrade_bot.win_research @dados --rules aulas-m2-m5 --report reports/
 ```
 
 Use datas inéditas para confirmação e um nome novo para cada relatório. A comparação dos tempos inclui um critério adicional de sensibilidade para a candidata selecionada. Pelo menos um tempo gráfico vizinho da mesma estratégia precisa manter lucro e amostra mínima nos dois perfis do bloco final. O relatório guarda o arquivo de seleção antes de executar esse bloco. [Protocolo de pesquisa](RESEARCH.md).
+
+Para as versões filtradas, use `--rules aulas-filtradas`. Para uma rodada confirmatória, informe `--fresh-after` com a data do último pregão já consultado. A data de `--holdout-start` precisa ser posterior a ela e a 28/11/2025. Use pelo menos 60 sessões completas em cada bloco cronológico. Sem declarar o corte, a comparação fica em `research_only`.

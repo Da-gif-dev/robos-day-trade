@@ -23,7 +23,15 @@ python -m daytrade_bot.renko_research --csv data/win-negocios.csv --source 'Expo
 
 Com `--compare-targets`, a mesma sequência de negócios alimenta o alvo fixo de 150 pontos e a banda favorável de Keltner, com stop de 100 pontos em ambos. A banda usa MME20 e ATR20 de Wilder sobre os tijolos fechados, com multiplicador de 2,5. O alvo é arredondado à grade para dentro do canal e congelado ao abrir ou reposicionar a ordem limitada. A configuração respeita o limite de perda e desconsidera uma nova ordem se a banda deixa de cobrir seus custos. Após saídas diferentes, a disponibilidade para os próximos sinais pode diferir.
 
+Com `--compare-expiry`, uma variante adicional conserva o OCO fixo e cancela a entrada se ela continuar pendente por cinco minutos. A expiração ocorre antes de avaliar o preenchimento do primeiro negócio naquele instante ou depois. A mesma cotação limite não rearma a entrada expirada. Um novo nível, ou um novo sinal após a invalidação, pode criar outra ordem. Os cinco minutos são um parâmetro de pesquisa. [Aulas e hipóteses](ESTUDO_PLAYLIST_WIN.md#quatro-aulas-adicionais).
+
 O CSV usa `timestamp,symbol,price,quantity`, com fuso explícito, preço em pontos e quantidade inteira. Use os negócios individualizados e o código completo do contrato WIN. O arquivo é lido em ordem com hash dos mesmos bytes usados na análise. Cada CSV pode ter até 256 MiB. Registre origem, calendário, janela, critérios de rolagem e exclusões ao preparar o lote.
+
+## Validação cronológica
+
+Forneça `--holdout-start` e `--fresh-after` juntos, com datas no formato AAAA-MM-DD. A primeira data precisa estar depois do último pregão consultado no projeto e de 28/11/2025. Esse modo compara automaticamente alvo fixo, alvo Keltner e entrada com expiração. Antes de simular o bloco final, o replay registra em `*.selection.json` a candidata escolhida ou a decisão de ficar em caixa, os custos e as datas de validação. O bloco final reinicia o saldo. Os critérios finais são aplicados somente à escolha congelada.
+
+Cada bloco precisa de pelo menos 60 sessões, com observações até 09h05 e a partir de 16h55 e sem intervalos de mais de 15 minutos entre negócios na janela. Essas checagens detectam parte das lacunas. Confira também se o calendário está completo e se a exportação traz a sequência integral de negócios. Uma aprovação numérica encaminha a estratégia para revisão no simulador externo.
 
 ## Comparação com Profit
 

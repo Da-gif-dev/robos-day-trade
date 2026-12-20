@@ -6,7 +6,7 @@ from statistics import fmean
 from typing import Sequence
 
 from ..domain import Candle
-from .masuda import TICK, Features, Signal, StrategyAgent, candle_stop, candle_trigger, cross, strength
+from .masuda import TICK, Features, Signal, StrategyAgent, candle_stop, candle_trigger, cross, ema, strength
 
 
 def weighted_average(values: Sequence[float]) -> float:
@@ -14,8 +14,14 @@ def weighted_average(values: Sequence[float]) -> float:
 
 
 class TutorialFeatures(Features):
-    def __init__(self, bars: Sequence[Candle], minutes: int) -> None:
+    def __init__(self, bars: Sequence[Candle], minutes: int, *, context_m5: Sequence[Candle] = ()) -> None:
         super().__init__(bars)
+        self.trend_m5 = []
+        if context_m5:
+            closes_m5 = [bar.close for bar in context_m5]
+            fast_m5, slow_m5 = ema(closes_m5, 9), ema(closes_m5, 21)
+            self.trend_m5 = [(fast > slow and fast > prev) - (fast < slow and fast < prev)
+                             for fast, slow, prev in zip(fast_m5, slow_m5, (fast_m5[0], *fast_m5[:-1]))]
         if minutes == 2:
             closes = [bar.close for bar in bars]
             self.sma9 = [fmean(closes[max(0, i - 8):i + 1]) for i in range(len(closes))]
@@ -58,4 +64,25 @@ def pivot_breakout(f: TutorialFeatures, i: int) -> Signal | None:
 TUTORIAL_AGENTS = (
     StrategyAgent("atom_pullback_m2", 2, 57, aligned_pullback),
     StrategyAgent("masuda_pivo_m5", 5, 65, pivot_breakout),
+)
+
+
+def pullback_with_m5(f: TutorialFeatures, i: int) -> Signal | None:
+    signal = aligned_pullback(f, i)
+    closed_m5 = (i + 1) * 2 // 5
+    if signal and 22 <= closed_m5 <= len(f.trend_m5) and f.trend_m5[closed_m5 - 1] == signal.direction:
+        return signal
+    return None
+
+
+def pivot_with_volume(f: TutorialFeatures, i: int) -> Signal | None:
+    signal = pivot_breakout(f, i)
+    if signal and f.bars[i].volume > fmean(bar.volume for bar in f.bars[i - 21:i]):
+        return signal
+    return None
+
+
+FILTERED_TUTORIAL_AGENTS = (
+    StrategyAgent("atom_pullback_m2_contexto_m5", 2, 57, pullback_with_m5),
+    StrategyAgent("masuda_pivo_m5_volume", 5, 65, pivot_with_volume),
 )

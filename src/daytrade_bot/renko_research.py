@@ -9,7 +9,7 @@ import json
 import re
 import stat
 from dataclasses import asdict, dataclass
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from itertools import chain, groupby
 from os import fstat
 from pathlib import Path
@@ -17,6 +17,7 @@ from typing import Iterator, Sequence
 
 from .cli import provenance_label
 from .domain import Fill, Side
+from .monte_carlo import CandidatePath, MonteCarloAgent, MonteCarloConfig
 from .replay import AuditAgent, SessionAudit
 from .strategies.masuda import TICK
 from .strategies.renko import PullbackRenko, RenkoBuilder
@@ -24,16 +25,18 @@ from .win_replay import (
     DAILY_LOSS, EQUITY_FLOOR, INITIAL_CASH, MAX_NOTIONAL, MAX_TRADES,
     REAL_PER_TICK, TRADE_RISK, WINDOW, Costs, Position, close_position, ticks,
 )
-from .win_research import summary, write_json
+from .win_research import MIN_SESSIONS, gates, require_unseen_holdout, summary, write_json
 
 HEADER = ["timestamp", "symbol", "price", "quantity"]
 CONTRACT = re.compile(r"WIN[GJMQVZ][0-9]{2}")
 MAX_CSV_BYTES = 256 * 1024 * 1024
-MAX_CSV_FILES = 90
+MAX_CSV_FILES = 180
 MIN_READ_TIME = time(9, 5)
 MAX_READ_TIME = time(16, 55)
 STOP_TICKS = 100 // TICK
 TARGET_TICKS = 150 // TICK
+LIMIT_LIFETIME = timedelta(minutes=5)
+MAX_CONFIRM_GAP = timedelta(minutes=15)
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,11 +107,13 @@ class Limit:
     price: int
     eligible_at: datetime
     target: int | None = None
+    expires_at: datetime | None = None
 
 
 class TickReplay:
-    def __init__(self, profile: TickCosts) -> None:
+    def __init__(self, profile: TickCosts, *, limit_lifetime: timedelta | None = None) -> None:
         self.profile = profile
+        self.limit_lifetime = limit_lifetime
         self.audit = AuditAgent(INITIAL_CASH)
         self.cash = INITIAL_CASH
         self.start_day()
@@ -149,6 +154,9 @@ class TickReplay:
     def observe(self, trade: TradePrint) -> None:
         self.audit.bars += 1
         pos, pending = self.position, self.pending
+        if pending is not None and pending.expires_at is not None and trade.timestamp >= pending.expires_at:
+            self.audit.reject("limite_expirado")
+            pending = self.pending = None
         if pos is not None:
             self.audit.exposed_bars += 1
             if pos.direction * (trade.price - pos.stop) <= 0:
@@ -178,7 +186,9 @@ class TickReplay:
             if target is not None and side * (target - price) * REAL_PER_TICK <= 2 * self.profile.fee:
                 self.audit.reject("banda_keltner_sem_espaco")
                 return
-            self.pending = Limit(side, price, trade.timestamp + timedelta(seconds=self.profile.delay_seconds), target)
+            expires_at = trade.timestamp + self.limit_lifetime if self.limit_lifetime is not None else None
+            self.pending = Limit(side, price, trade.timestamp + timedelta(seconds=self.profile.delay_seconds),
+                                 target, expires_at)
 
     def end_day(self, trade: TradePrint) -> None:
         if self.position is not None:
@@ -187,61 +197,136 @@ class TickReplay:
         self.audit.sessions.append(SessionAudit(trade.timestamp.date(), net, self.cash, net <= -DAILY_LOSS))
 
 
-def replay(paths: Sequence[Path], source: str, *, details: bool = False, compare_targets: bool = False) -> dict:
+def replay(
+    paths: Sequence[Path], source: str, *, details: bool = False, compare_targets: bool = False,
+    compare_expiry: bool = False, holdout_start: date | None = None, fresh_after: date | None = None,
+    selection_path: Path | None = None,
+) -> dict:
+    if (holdout_start is None) != (fresh_after is None) or (holdout_start is None) != (selection_path is None):
+        raise ValueError("informe juntos data inicial, último pregão consultado e caminho de seleção")
+    if holdout_start is not None:
+        require_unseen_holdout(holdout_start, fresh_after)
+        if selection_path.exists():
+            raise ValueError("escolha um novo caminho de seleção")
+        compare_targets = compare_expiry = True
     hashes: list[str] = []
-    replays = {label: TickReplay(profile) for label, profile in PROFILES.items()}
-    alternative = {label: TickReplay(profile) for label, profile in PROFILES.items()} if compare_targets else {}
-    engines = (*replays.values(), *alternative.values())
+    variants = {"fixed": None}
+    if compare_targets:
+        variants["keltner"] = None
+    if compare_expiry:
+        variants["expires_5m"] = LIMIT_LIFETIME
+    engines = new_replays(variants)
     trades = (trade for path in paths for trade in read_prints(path, hashes))
     coverage = []
+    validation = None
+    holdout_offset = 0
     for day, feed in groupby(trades, key=lambda trade: trade.timestamp.date()):
         if coverage and day <= coverage[-1]["day"]:
             raise ValueError("datas repetidas ou fora de ordem nos arquivos de negócios")
+        if holdout_start is not None and day >= holdout_start and validation is None:
+            if not coverage:
+                raise ValueError("forneça sessões de validação anteriores ao período final")
+            validation = select_renko(engines, coverage)
+            holdout_offset = len(coverage)
+            write_json(selection_path, {
+                **validation, "source": source, "holdout_start": holdout_start, "unseen_after": fresh_after,
+                "validation_start": coverage[0]["day"], "validation_end": coverage[-1]["day"],
+                "profiles": {label: asdict(profile) for label, profile in PROFILES.items()},
+                "limit_lifetime_seconds": LIMIT_LIFETIME.total_seconds(),
+                "stop_points": STOP_TICKS * TICK, "fixed_target_points": TARGET_TICKS * TICK,
+            })
+            engines = new_replays(variants)
         first = next(feed)
         last = first
+        max_gap = timedelta()
         prints_seen = bricks_seen = 0
         builder, strategy = RenkoBuilder(), PullbackRenko()
-        for engine in engines:
+        active = tuple(engine for profiles in engines.values() for engine in profiles.values())
+        for engine in active:
             engine.start_day()
         for print_ in chain((first,), feed):
             if print_.timestamp < last.timestamp or print_.symbol != first.symbol:
                 raise ValueError("sessão usa negócios fora de ordem ou mais de um vencimento")
+            max_gap = max(max_gap, print_.timestamp - last.timestamp)
             last = print_
             prints_seen += 1
-            for engine in engines:
+            for engine in active:
                 engine.observe(print_)
             bricks = builder.update(print_.price)
             if bricks:
                 bricks_seen += len(bricks)
                 candidate = strategy.update(bricks, print_.timestamp, print_.price)
-                for engine in replays.values():
-                    engine.replace_limit(candidate, print_)
-                if alternative:
-                    target = strategy.keltner_target(candidate[0]) if candidate is not None else None
-                    for engine in alternative.values():
+                for name, profiles in engines.items():
+                    target = strategy.keltner_target(candidate[0]) if name == "keltner" and candidate else None
+                    for engine in profiles.values():
                         engine.replace_limit(candidate, print_, target=target)
-        for engine in engines:
+        for engine in active:
             engine.end_day(last)
         coverage.append({"day": day, "contract": first.symbol, "first_trade": first.timestamp,
                          "last_trade": last.timestamp, "prints": prints_seen, "bricks": bricks_seen,
+                         "max_intertrade_gap_seconds": max_gap.total_seconds(),
                          "expected_session_edges_observed": (first.timestamp.time() <= MIN_READ_TIME
                                                              and last.timestamp.time() >= MAX_READ_TIME)})
     if not coverage:
         raise ValueError("sem negócios WIN na janela de 09:00 a 17:00")
+    if holdout_start is not None and validation is None:
+        raise ValueError("nenhuma sessão atingiu a data inicial do período final")
+    results = summarize_replays(engines, details=details)
     report = {
         "strategy": "pullback_renko_6r_mme_21_72", "source": source, "csv_sha256": hashes,
         "unit_of_exposure": "fraction_of_trade_prints", "coverage": coverage,
         "profiles": {label: asdict(profile) for label, profile in PROFILES.items()},
-        "results": {label: summary(engine.audit, details=details) for label, engine in replays.items()},
+        "results": results["fixed"],
         "status": "research_only", "profit_replay_verified": False, "live_ready": False,
     }
-    if alternative:
+    if "keltner" in results:
         report["target_comparison"] = {
             "fixed_target_points": TARGET_TICKS * TICK, "both_stop_points": STOP_TICKS * TICK,
             "keltner_target": {"ema_bricks": 20, "atr_bricks": 20, "atr_multiple": 2.5, "fixed_at_order": True},
-            "keltner": {label: summary(engine.audit, details=details) for label, engine in alternative.items()},
+            "keltner": results["keltner"],
         }
+    if "expires_5m" in results:
+        report["expiry_comparison"] = {"limit_lifetime_seconds": LIMIT_LIFETIME.total_seconds(),
+                                       "expires_5m": results["expires_5m"]}
+    if validation is not None:
+        selected = validation["selected"]
+        final_coverage_ok = adequate_coverage(coverage[holdout_offset:])
+        checks = gates(results[selected]) if selected != "caixa" else None
+        report["chronological"] = {"validation": validation, "holdout_start": holdout_start,
+                                   "holdout_coverage_ok": final_coverage_ok, "holdout_gates": checks}
+        if final_coverage_ok and checks and all(checks.values()):
+            report["status"] = "review_for_external_paper"
     return report
+
+
+def new_replays(variants: dict[str, timedelta | None]) -> dict[str, dict[str, TickReplay]]:
+    return {key: {profile: TickReplay(costs, limit_lifetime=lifetime) for profile, costs in PROFILES.items()}
+            for key, lifetime in variants.items()}
+
+
+def summarize_replays(engines: dict[str, dict[str, TickReplay]], *, details: bool = False) -> dict:
+    return {key: {profile: summary(engine.audit, details=details) for profile, engine in profiles.items()}
+            for key, profiles in engines.items()}
+
+
+def adequate_coverage(coverage: list[dict]) -> bool:
+    return len(coverage) >= MIN_SESSIONS and all(
+        day["expected_session_edges_observed"] and day["max_intertrade_gap_seconds"] <= MAX_CONFIRM_GAP.total_seconds()
+        for day in coverage
+    )
+
+
+def select_renko(engines: dict[str, dict[str, TickReplay]], coverage: list[dict]) -> dict:
+    selection = {"selected": "caixa", "sessions": len(coverage), "coverage_ok": adequate_coverage(coverage),
+                 "results": summarize_replays(engines), "ranking": []}
+    if selection["coverage_ok"]:
+        paths = [CandidatePath(key, *(tuple(day.net_pnl * 100 / INITIAL_CASH for day in profiles[mode].audit.sessions)
+                                     for mode in PROFILES)) for key, profiles in engines.items()]
+        ranking = MonteCarloAgent(MonteCarloConfig()).rank(paths, (len(coverage),))
+        selection["ranking"] = [asdict(row) for row in ranking]
+        selection["selected"] = next((row.key for row in ranking if row.score_p05 > 0
+                                     and all(gates(selection["results"][row.key]).values())), "caixa")
+    return selection
 
 
 def main() -> None:
@@ -251,12 +336,17 @@ def main() -> None:
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--details", action="store_true")
     parser.add_argument("--compare-targets", action="store_true", help="compara alvo fixo e banda de Keltner")
+    parser.add_argument("--compare-expiry", action="store_true", help="compara a ordem original e a validade de 5 minutos")
+    parser.add_argument("--holdout-start", type=date.fromisoformat, help="início do teste final inédito")
+    parser.add_argument("--fresh-after", type=date.fromisoformat, help="última data consultada")
     args = parser.parse_args()
     try:
         if len(args.csv) > MAX_CSV_FILES or args.report.suffix.lower() != ".json" or args.report.exists():
-            raise ValueError("use até 90 CSVs e um caminho de relatório .json que ainda não exista")
+            raise ValueError(f"use até {MAX_CSV_FILES} CSVs e um caminho de relatório .json que ainda não exista")
         result = replay(args.csv, provenance_label(args.source), details=args.details,
-                        compare_targets=args.compare_targets)
+                        compare_targets=args.compare_targets, compare_expiry=args.compare_expiry,
+                        holdout_start=args.holdout_start, fresh_after=args.fresh_after,
+                        selection_path=args.report.with_suffix(".selection.json") if args.holdout_start else None)
         write_json(args.report, result)
         print(json.dumps({"sessions": len(result["coverage"]), "status": result["status"],
                           "report": str(args.report)}, ensure_ascii=False))

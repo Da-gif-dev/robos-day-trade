@@ -16,7 +16,7 @@ from .monte_carlo import CandidatePath, MonteCarloAgent, MonteCarloConfig
 from .replay import AuditAgent
 from .research import bootstrap_mean_interval, period
 from .strategies.masuda import AGENTS, TICK
-from .strategies.win_tutorials import TUTORIAL_AGENTS
+from .strategies.win_tutorials import FILTERED_TUTORIAL_AGENTS, TUTORIAL_AGENTS
 from .win_replay import (
     BASE, CONTEXT, CONTEXT_MINUTES, RANGE_EFFICIENCY, STRESS, TREND_EFFICIENCY, WINDOW, DAILY_LOSS,
     EQUITY_FLOOR, INITIAL_CASH, MAX_CHASE_TICKS, MAX_NOTIONAL, MAX_TRADES, REAL_PER_TICK, TRADE_RISK,
@@ -27,6 +27,7 @@ PROFILES = {"base": BASE, "stress": STRESS}
 MIN_SESSIONS = 60
 MIN_TRADES = 30
 COMPARE_MINUTES = (1, 2, 5)
+LAST_REUSED_WIN = date(2025, 11, 28)
 
 
 def write_json(path: Path, payload: dict) -> None:
@@ -80,18 +81,27 @@ def candidate_key(key: str, frame: int | None) -> str:
     return key if frame is None else f"{key}_m{frame}"
 
 
+def require_unseen_holdout(holdout_start: date, fresh_after: date) -> None:
+    if holdout_start <= max(fresh_after, LAST_REUSED_WIN):
+        raise ValueError("o período final deve começar depois de todo o histórico WIN já consultado")
+
+
 def evaluate(
     sessions: Sequence[Session], provenance: dict, validation_start: date, holdout_start: date,
     simulation: MonteCarloConfig, report_path: Path, *, details: bool = False, contextual: bool = False,
     refined: bool = False, compare_timeframes: bool = False, tutorials: bool = False,
+    filtered_tutorials: bool = False, fresh_after: date | None = None,
 ) -> dict:
     selection_path = report_path.with_suffix(".selection.json")
     if report_path.suffix.lower() != ".json" or report_path.exists() or selection_path.exists():
         raise ValueError("escolha um novo caminho terminado em .json para registrar o teste")
     if not validation_start < holdout_start:
         raise ValueError("a validação deve vir antes da amostra final")
+    tutorials = tutorials or filtered_tutorials
     if tutorials and (contextual or refined or compare_timeframes):
         raise ValueError("as duas aulas M2/M5 usam periodicidades e filtros próprios")
+    if fresh_after is not None:
+        require_unseen_holdout(holdout_start, fresh_after)
     blocks = {
         "development": [day for day in sessions if day.day < validation_start],
         "validation": [day for day in sessions if validation_start <= day.day < holdout_start],
@@ -106,7 +116,10 @@ def evaluate(
     check_pending = contextual or tutorials
     frames = COMPARE_MINUTES if compare_timeframes else (None,)
     agents = TUTORIAL_AGENTS if tutorials else AGENTS
-    setup = {"contextual": contextual, "refined": refined, "tutorials": tutorials}
+    if filtered_tutorials:
+        agents = (*agents, *FILTERED_TUTORIAL_AGENTS)
+    setup = {"contextual": contextual, "refined": refined, "tutorials": tutorials,
+             "filtered_tutorials": filtered_tutorials}
     comparisons, paths = {}, []
     candidates = {}
     for frame in frames:
@@ -157,6 +170,10 @@ def evaluate(
     if tutorials:
         frozen["experiment"] = "win_tutorials_atom_m2_masuda_m5"
         frozen["cancel_invalidated_pending_breakout"] = True
+    if filtered_tutorials:
+        frozen["experiment"] += "_context_volume"
+    if fresh_after is not None:
+        frozen["holdout_unseen_after"] = fresh_after
     if compare_timeframes:
         frozen["experiment"] += "_m1_m2_m5"
         frozen["timeframes"] = {"signal_minutes": COMPARE_MINUTES, "execution_minutes": 1,
@@ -184,6 +201,8 @@ def evaluate(
                 for m in outcomes[candidate_key(agent, other)].values()) for other in neighbors
         )
     passed = bool(checks) and all(checks.values()) and not provenance.get("holdout_reuse")
+    if filtered_tutorials:
+        passed = passed and fresh_after is not None
     result = {**frozen, "holdout_is_diagnostic_for_unselected": True, "holdout": outcomes,
               "selected_strategy_gates": checks, "parameters_sensitivity_tested": False,
               "timeframe_sensitivity_tested": compare_timeframes,
@@ -200,7 +219,9 @@ def main() -> None:
     parser.add_argument("--validation-start", type=date.fromisoformat, required=True)
     parser.add_argument("--holdout-start", type=date.fromisoformat, required=True)
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--rules", choices=("playlist", "contextual", "original", "aulas-m2-m5"), default="contextual")
+    parser.add_argument("--rules", choices=("playlist", "contextual", "original", "aulas-m2-m5", "aulas-filtradas"),
+                        default="contextual")
+    parser.add_argument("--fresh-after", type=date.fromisoformat, help="última data já consultada no projeto")
     parser.add_argument("--compare-timeframes", action="store_true", help="testa sinais M1, M2 e M5 nos mesmos pregões")
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--details", action="store_true", help="inclui operações período final no JSON")
@@ -219,7 +240,8 @@ def main() -> None:
         report = evaluate(sessions, provenance, args.validation_start, args.holdout_start,
                           MonteCarloConfig(workers=args.workers), args.report, details=args.details,
                           contextual=args.rules == "contextual", refined=args.rules == "playlist",
-                          compare_timeframes=args.compare_timeframes, tutorials=args.rules == "aulas-m2-m5")
+                          compare_timeframes=args.compare_timeframes, tutorials=args.rules == "aulas-m2-m5",
+                          filtered_tutorials=args.rules == "aulas-filtradas", fresh_after=args.fresh_after)
         print(json.dumps({"selected": report["selected_before_holdout"], "status": report["status"],
                           "report": str(args.report)}, ensure_ascii=False))
     except (csv.Error, ValueError, OSError) as error:
