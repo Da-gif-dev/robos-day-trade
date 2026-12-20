@@ -2,6 +2,8 @@
 
 O YouTube informou 1.419 vídeos na playlist **Curso Day Trade para Iniciantes**. Percorri seu catálogo até o último lote e conferi 1.323 títulos com identificadores distintos. Os outros 96 ficaram indisponíveis na interface. Este relatório usa 19 transcrições novas, além das aulas e dos materiais registrados nas pesquisas anteriores. Os títulos serviram para localizar os assuntos. As regras abaixo vêm dos trechos de aula e das fontes indicadas em cada linha. Revisão integral do conteúdo dos demais vídeos públicos pendente. [Playlist](https://www.youtube.com/playlist?list=PL4dPKG5K74yEOoJl7ZjNyFrh3XYhs66hH).
 
+A revisão em ordem está registrada à parte, com posição na playlist, evidência consultada e pendências. [Registro por vídeo](REVISAO_PLAYLIST_WIN.md).
+
 ## Mapa do catálogo acessível
 
 As contagens vêm de palavras-chave dos títulos, com sobreposição. A mesma aula pode entrar em vários temas. Lives, recortes, divulgações e exemplos de outros ativos aparecem misturados às aulas de WIN.
