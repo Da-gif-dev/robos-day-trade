@@ -58,3 +58,16 @@ python -m daytrade_bot.win_research @dados --rules aulas-m2-m5 --report reports/
 Use datas inéditas para confirmação e um nome novo para cada relatório. A comparação dos tempos inclui um critério adicional de sensibilidade para a candidata selecionada. Pelo menos um tempo gráfico vizinho da mesma estratégia precisa manter lucro e amostra mínima nos dois perfis do bloco final. O relatório guarda o arquivo de seleção antes de executar esse bloco. [Protocolo de pesquisa](RESEARCH.md).
 
 Para as versões filtradas, use `--rules aulas-filtradas`. Para uma rodada confirmatória, informe `--fresh-after` com a data do último pregão já consultado. A data de `--holdout-start` precisa ser posterior a ela e a 28/11/2025. Use pelo menos 60 sessões completas em cada bloco cronológico. Sem declarar o corte, a comparação fica em `research_only`.
+
+## Inside bar M2 e 1-2-3 M5
+
+O modo `--rules aulas-formacoes` compara duas novas regras com o pullback M2 e o pivô M5 de referência. O inside bar exige que máxima e mínima do segundo candle estejam estritamente dentro da barra anterior. A MME 21 precisa ter inclinação no sentido da operação nos três últimos intervalos e o fechamento precisa estar do lado correspondente. A entrada é um tick além do candle interno, e o stop fica um tick além do extremo oposto da barra-mãe. [Inside bar, 6:06–7:15](https://www.youtube.com/watch?v=_bCb6mODsmM&t=366s).
+
+O 1-2-3 busca um extremo estrito no segundo dos três candles e confirma ao fechar o terceiro. A entrada supera o extremo do terceiro por um tick e o stop fica um tick além do pivô no segundo. O fechamento três candles antes do primeiro precisa indicar movimento prévio contrário à reversão. O filtro de tendência, as tolerâncias de um tick e o alvo de 1,5R são escolhas do projeto para tornar as regras comparáveis. Os gatilhos obedecem à validade e aos custos do replay. [Setup 1-2-3, 10:08–11:08 e 14:20–14:56](https://www.youtube.com/watch?v=r2Uj37a4tQI&t=608s).
+
+O diagnóstico usou as mesmas 1.223 sessões do BTG-ATS-A26. Caixa foi a escolha na validação de 2023. Nos 419 pregões já consultados de 2024–2025, um contrato simulado produziu os resultados abaixo. O modo exige `--fresh-after` para poder avançar em uma rodada confirmatória. [Dados BTG-ATS-A26](https://alphalab.btgpactual.com/datasets/publication:7a74b3ae-90e0-4393-b1e0-01e61c0bedba).
+
+| Hipótese | Operações e P&L base | Operações e P&L sob estresse |
+|---|---:|---:|
+| Inside bar M2 | 1.671 · −R$ 6.081 | 1.660 · −R$ 10.923 |
+| Reversão 1-2-3 M5 | 1.565 · −R$ 2.620 | 1.530 · −R$ 7.133 |

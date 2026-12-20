@@ -36,6 +36,7 @@ MAX_READ_TIME = time(16, 55)
 STOP_TICKS = 100 // TICK
 TARGET_TICKS = 150 // TICK
 LIMIT_LIFETIME = timedelta(minutes=5)
+SLOW_ENTRY_PERIOD = 72
 MAX_CONFIRM_GAP = timedelta(minutes=15)
 
 
@@ -123,6 +124,7 @@ class TickReplay:
         self.prior_trades = len(self.audit.trades)
         self.pending: Limit | None = None
         self.position: Position | None = None
+        self.expired_candidate: tuple[int, int] | None = None
 
     def enter(self, limit: Limit, trade: TradePrint) -> None:
         fee = self.profile.fee
@@ -156,6 +158,7 @@ class TickReplay:
         pos, pending = self.position, self.pending
         if pending is not None and pending.expires_at is not None and trade.timestamp >= pending.expires_at:
             self.audit.reject("limite_expirado")
+            self.expired_candidate = (pending.side, pending.price)
             pending = self.pending = None
         if pos is not None:
             self.audit.exposed_bars += 1
@@ -174,6 +177,9 @@ class TickReplay:
                 self.exit(trade, trade.price, "gap_no_stop_na_entrada", self.profile.stop_slippage)
 
     def replace_limit(self, candidate: tuple[int, int] | None, trade: TradePrint, *, target: int | None = None) -> None:
+        if candidate is not None and candidate == self.expired_candidate:
+            return
+        self.expired_candidate = None
         if self.position is not None or candidate is None:
             self.pending = None
             return
@@ -199,7 +205,8 @@ class TickReplay:
 
 def replay(
     paths: Sequence[Path], source: str, *, details: bool = False, compare_targets: bool = False,
-    compare_expiry: bool = False, holdout_start: date | None = None, fresh_after: date | None = None,
+    compare_expiry: bool = False, compare_slow_entry: bool = False,
+    holdout_start: date | None = None, fresh_after: date | None = None,
     selection_path: Path | None = None,
 ) -> dict:
     if (holdout_start is None) != (fresh_after is None) or (holdout_start is None) != (selection_path is None):
@@ -215,6 +222,8 @@ def replay(
         variants["keltner"] = None
     if compare_expiry:
         variants["expires_5m"] = LIMIT_LIFETIME
+    if compare_slow_entry:
+        variants["mme72_entry"] = None
     engines = new_replays(variants)
     trades = (trade for path in paths for trade in read_prints(path, hashes))
     coverage = []
@@ -232,6 +241,7 @@ def replay(
                 **validation, "source": source, "holdout_start": holdout_start, "unseen_after": fresh_after,
                 "validation_start": coverage[0]["day"], "validation_end": coverage[-1]["day"],
                 "profiles": {label: asdict(profile) for label, profile in PROFILES.items()},
+                "entry_ema_periods": {name: SLOW_ENTRY_PERIOD if name == "mme72_entry" else 21 for name in variants},
                 "limit_lifetime_seconds": LIMIT_LIFETIME.total_seconds(),
                 "stop_points": STOP_TICKS * TICK, "fixed_target_points": TARGET_TICKS * TICK,
             })
@@ -257,9 +267,11 @@ def replay(
                 bricks_seen += len(bricks)
                 candidate = strategy.update(bricks, print_.timestamp, print_.price)
                 for name, profiles in engines.items():
-                    target = strategy.keltner_target(candidate[0]) if name == "keltner" and candidate else None
+                    entry = (strategy.limit_candidate(print_.timestamp, print_.price, period=SLOW_ENTRY_PERIOD)
+                             if name == "mme72_entry" else candidate)
+                    target = strategy.keltner_target(entry[0]) if name == "keltner" and entry else None
                     for engine in profiles.values():
-                        engine.replace_limit(candidate, print_, target=target)
+                        engine.replace_limit(entry, print_, target=target)
         for engine in active:
             engine.end_day(last)
         coverage.append({"day": day, "contract": first.symbol, "first_trade": first.timestamp,
@@ -288,6 +300,9 @@ def replay(
     if "expires_5m" in results:
         report["expiry_comparison"] = {"limit_lifetime_seconds": LIMIT_LIFETIME.total_seconds(),
                                        "expires_5m": results["expires_5m"]}
+    if "mme72_entry" in results:
+        report["entry_comparison"] = {"reference_ema_bricks": 21, "variant_ema_bricks": SLOW_ENTRY_PERIOD,
+                                      "mme72_entry": results["mme72_entry"]}
     if validation is not None:
         selected = validation["selected"]
         final_coverage_ok = adequate_coverage(coverage[holdout_offset:])
@@ -337,6 +352,7 @@ def main() -> None:
     parser.add_argument("--details", action="store_true")
     parser.add_argument("--compare-targets", action="store_true", help="compara alvo fixo e banda de Keltner")
     parser.add_argument("--compare-expiry", action="store_true", help="compara a ordem original e a validade de 5 minutos")
+    parser.add_argument("--compare-slow-entry", action="store_true", help="compara os limites nas MME 21 e 72")
     parser.add_argument("--holdout-start", type=date.fromisoformat, help="início do teste final inédito")
     parser.add_argument("--fresh-after", type=date.fromisoformat, help="última data consultada")
     args = parser.parse_args()
@@ -345,6 +361,7 @@ def main() -> None:
             raise ValueError(f"use até {MAX_CSV_FILES} CSVs e um caminho de relatório .json que ainda não exista")
         result = replay(args.csv, provenance_label(args.source), details=args.details,
                         compare_targets=args.compare_targets, compare_expiry=args.compare_expiry,
+                        compare_slow_entry=args.compare_slow_entry,
                         holdout_start=args.holdout_start, fresh_after=args.fresh_after,
                         selection_path=args.report.with_suffix(".selection.json") if args.holdout_start else None)
         write_json(args.report, result)

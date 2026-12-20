@@ -1,4 +1,4 @@
-"""Duas formalizações de aulas para WIN em M2 e M5."""
+"""Formalizações de aulas para WIN em M2 e M5."""
 
 from __future__ import annotations
 
@@ -85,4 +85,31 @@ def pivot_with_volume(f: TutorialFeatures, i: int) -> Signal | None:
 FILTERED_TUTORIAL_AGENTS = (
     StrategyAgent("atom_pullback_m2_contexto_m5", 2, 57, pullback_with_m5),
     StrategyAgent("masuda_pivo_m5_volume", 5, 65, pivot_with_volume),
+)
+
+
+def inside_breakout(f: Features, i: int) -> Signal | None:
+    mother, inside = f.bars[i - 1:i + 1]
+    if not (mother.low < inside.low and inside.high < mother.high):
+        return None
+    line = f.ema[21]
+    for side in (1, -1):
+        if min(side * (line[i] - line[i - 3]), side * (inside.close - line[i])) > 0:
+            return Signal(side, candle_stop(mother, side), trigger=candle_trigger(inside, side))
+    return None
+
+
+def three_candle_reversal(f: Features, i: int) -> Signal | None:
+    first, pivot, third = f.bars[i - 2:i + 1]
+    prior = f.bars[i - 5].close - first.close
+    if pivot.low < min(first.low, third.low) and prior > 0:
+        return Signal(1, candle_stop(pivot, 1), trigger=candle_trigger(third, 1))
+    if pivot.high > max(first.high, third.high) and prior < 0:
+        return Signal(-1, candle_stop(pivot, -1), trigger=candle_trigger(third, -1))
+    return None
+
+
+PATTERN_TUTORIAL_AGENTS = (
+    StrategyAgent("inside_bar_m2", 2, 24, inside_breakout),
+    StrategyAgent("reversao_123_m5", 5, 6, three_candle_reversal),
 )

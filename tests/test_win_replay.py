@@ -6,7 +6,9 @@ from daytrade_bot.domain import Candle, Side
 from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import AGENTS, Features, Signal, aggregate
 from daytrade_bot.strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures, confirmed_hammer
-from daytrade_bot.strategies.win_tutorials import FILTERED_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures, weighted_average
+from daytrade_bot.strategies.win_tutorials import (
+    FILTERED_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures, weighted_average,
+)
 from daytrade_bot.win_research import LAST_REUSED_WIN, require_unseen_holdout
 from daytrade_bot.win_replay import BASE, STRESS, WINDOW, PreparedDay, Prices, context_allows, regime_at, run, ticks
 
@@ -143,6 +145,27 @@ class WinReplayTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             require_unseen_holdout(LAST_REUSED_WIN, LAST_REUSED_WIN - timedelta(days=1))
         require_unseen_holdout(LAST_REUSED_WIN + timedelta(days=1), LAST_REUSED_WIN)
+
+    def test_inside_bar_uses_inner_trigger_and_outer_stop_after_close(self):
+        inside, _ = PATTERN_TUTORIAL_AGENTS
+        rows = [(180 + i, 181 + i, 178 + i, 180 + i) for i in range(22)]
+        rows.extend(((203, 210, 201, 208), (205, 208, 204, 207)))
+        candles = self.day({}, *rows).session.candles
+        self.assertEqual(inside.signals(Features(candles)), {48: Signal(1, stop=1000, trigger=1045)})
+        self.assertEqual(inside.signals(Features(candles[:-1])), {})
+
+    def test_three_candle_reversal_uses_third_candle_and_mirrors_short(self):
+        _, reversal = PATTERN_TUTORIAL_AGENTS
+        rows = [(210, 212, 209, 210), (208, 211, 207, 208), (206, 209, 205, 206),
+                (203, 205, 202, 204), (202, 204, 195, 201), (202, 209, 197, 207)]
+        for side in (1, -1):
+            with self.subTest(side=side):
+                mapped = rows if side == 1 else [(400 - o, 400 - lo, 400 - hi, 400 - c) for o, hi, lo, c in rows]
+                candles = self.day({}, *mapped).session.candles
+                self.assertEqual(reversal.signals(Features(candles[:-1])), {})
+                (signal,) = reversal.signals(Features(candles)).values()
+                self.assertEqual((signal.direction, signal.stop, signal.trigger),
+                                 (1, 970, 1050) if side == 1 else (-1, 1030, 950))
 
 
 if __name__ == "__main__":

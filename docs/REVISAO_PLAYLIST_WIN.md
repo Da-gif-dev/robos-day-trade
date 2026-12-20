@@ -2,6 +2,8 @@
 
 O projeto agora tem uma fila retomável com a numeração original do YouTube. O índice abaixo usa a numeração anterior dos itens visíveis. [Guia da fila e dos arquivos](GUIA_REVISAO_PLAYLIST_WIN.md).
 
+O lote seguinte consultou trechos de mais 24 vídeos, usando a numeração original e abrangendo a sequência até a posição 58, além de duas aulas de Renko. [Notas do lote 02](REVISAO_PLAYLIST_WIN_LOTE_02.md).
+
 O YouTube exibe 1.419 itens em **Curso Day Trade para Iniciantes**. O levantamento anterior identificou 1.323 títulos e registrou 96 itens indisponíveis na interface. Nesta rodada foram examinadas 25 transcrições públicas entre as posições 1 e 32 da lista de itens visíveis. Sete vídeos desse intervalo estavam reproduzíveis, mas a interface informou que não havia legendas disponíveis. A posição usa a ordem exibida com os itens indisponíveis ocultos. O ID no link identifica cada vídeo caso a ordem mude. [Playlist](https://www.youtube.com/playlist?list=PL4dPKG5K74yEOoJl7ZjNyFrh3XYhs66hH) · [Pesquisa anterior](ESTUDO_PLAYLIST_WIN.md).
 
 As notas registram o conteúdo das legendas automáticas nos trechos indicados. Validação audiovisual integral e resultados de mercado ficam pendentes. Exemplos de execução, valores e alegações de acerto das aulas servem para identificar hipóteses.

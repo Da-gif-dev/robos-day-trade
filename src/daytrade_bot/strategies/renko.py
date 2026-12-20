@@ -72,10 +72,14 @@ class PullbackRenko:
                 continue
             if trend != self.side:
                 self.side, self.trend_started = trend, stamp
+        return self.limit_candidate(stamp, price)
+
+    def limit_candidate(self, stamp: datetime, price: int, *, period: int = 21) -> tuple[int, int] | None:
         if not self.side or self.trend_started is None or stamp - self.trend_started < timedelta(hours=1):
             return None
         fast, slow = self.means[12], self.means[26]
-        limit = math.floor(self.means[21]) if self.side == 1 else math.ceil(self.means[21])
+        mean = self.means[period]
+        limit = math.floor(mean) if self.side == 1 else math.ceil(mean)
         if min(self.side * (fast - slow), self.side * (price - limit)) <= 0:
             return None
         return self.side, limit

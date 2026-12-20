@@ -12,10 +12,11 @@ class PlaylistReviewTest(unittest.TestCase):
         items = load_catalog(CATALOG)
         self.assertEqual(len(items), 1419)
         self.assertEqual(sum(item.url is None for item in items), 96)
-        self.assertEqual(sum(item.initial == "trechos" for item in items), 46)
+        self.assertGreaterEqual(sum(item.initial == "trechos" for item in items), 46)
         self.assertEqual(sum(item.initial == "sem_legenda" for item in items), 7)
         self.assertIsNone(items[9].video_id)
         self.assertEqual(items[10].video_id, "_qOPvOa8Nqc")
+        self.assertEqual(items[35].reference, "REVISAO_PLAYLIST_WIN_LOTE_02.md")
 
     def test_evidence_survives_restart_and_video_requires_contiguous_coverage(self):
         item = Item(1, "ArcXnQPVfV0", "Configuração", "trechos")

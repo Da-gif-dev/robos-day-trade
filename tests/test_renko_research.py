@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from daytrade_bot.renko_research import PROFILES, TickReplay, TradePrint, replay
-from daytrade_bot.strategies.renko import Brick, RenkoBuilder
+from daytrade_bot.strategies.renko import Brick, PullbackRenko, RenkoBuilder
 from daytrade_bot.win_replay import WINDOW
 
 
@@ -73,6 +73,23 @@ class RenkoResearchTest(unittest.TestCase):
         limit.observe(self.trade(300, 29_998))
         self.assertIsNone(limit.position)
         self.assertEqual(limit.audit.rejections, {"limite_expirado": 1})
+        limit.replace_limit((1, 30_000), self.trade(301, 30_010))
+        self.assertIsNone(limit.pending)
+        limit.replace_limit((1, 29_999), self.trade(302, 30_010))
+        self.assertEqual(limit.pending.price, 29_999)
+
+    def test_slow_ema_uses_its_own_price_and_the_same_warmup(self):
+        builder, strategy = RenkoBuilder(), PullbackRenko()
+        builder.update(30_000)
+        for i in range(1, 146):
+            price = 30_000 + i * 6
+            stamp = self.trade(i * 60, price).timestamp
+            fast_entry = strategy.update(builder.update(price), stamp, price)
+            slow_entry = strategy.limit_candidate(stamp, price, period=72)
+            self.assertEqual(fast_entry is None, slow_entry is None)
+        self.assertEqual((fast_entry[0], slow_entry[0]), (1, 1))
+        self.assertLess(slow_entry[1], fast_entry[1])
+        self.assertIsNone(strategy.limit_candidate(stamp, slow_entry[1], period=72))
 
     def test_replay_consumes_sorted_prints_and_reports_completed_bricks(self):
         with TemporaryDirectory() as folder:
@@ -84,13 +101,14 @@ class RenkoResearchTest(unittest.TestCase):
                 for i, price in enumerate(prices):
                     trade = self.trade(i * 60, price)
                     writer.writerow((trade.timestamp.isoformat(), trade.symbol, price * 5, 1))
-            result = replay((path,), "synthetic", details=True, compare_targets=True)
+            result = replay((path,), "synthetic", details=True, compare_targets=True, compare_slow_entry=True)
         self.assertEqual(result["coverage"][0]["bricks"], 158)
         self.assertFalse(result["coverage"][0]["expected_session_edges_observed"])
         self.assertEqual(result["results"]["base"]["trades"], 1)
         self.assertEqual(result["results"]["base"]["net_pnl"], 29)
         self.assertEqual(result["target_comparison"]["both_stop_points"], 100)
         self.assertEqual(result["target_comparison"]["keltner"]["base"]["trades"], 1)
+        self.assertEqual(result["entry_comparison"]["mme72_entry"]["base"]["trades"], 0)
         self.assertEqual(result["status"], "research_only")
 
     def test_selection_uses_only_previous_window_and_rejects_incomplete_sessions(self):

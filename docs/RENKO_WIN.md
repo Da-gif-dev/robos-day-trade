@@ -25,6 +25,8 @@ Com `--compare-targets`, a mesma sequência de negócios alimenta o alvo fixo de
 
 Com `--compare-expiry`, uma variante adicional conserva o OCO fixo e cancela a entrada se ela continuar pendente por cinco minutos. A expiração ocorre antes de avaliar o preenchimento do primeiro negócio naquele instante ou depois. A mesma cotação limite não rearma a entrada expirada. Um novo nível, ou um novo sinal após a invalidação, pode criar outra ordem. Os cinco minutos são um parâmetro de pesquisa. [Aulas e hipóteses](ESTUDO_PLAYLIST_WIN.md#quatro-aulas-adicionais).
 
+Com `--compare-slow-entry`, o replay acrescenta uma variante que usa a **MME 72** dos tijolos encerrados para o preço da ordem limite. Ela compartilha a direção pelas MME 21/72, o aquecimento, o MACD, a duração da tendência e o stop e alvo fixos de 100/150 pontos da referência MME 21. Na comparação cronológica a variante entra na lista antes da seleção, quando a flag é usada. A aula combina a entrada na média com outras referências de saída. O teste mantém as saídas fixas para medir apenas a mudança da entrada. [Aula dos gatilhos Renko, 4:00–4:57](https://www.youtube.com/watch?v=d9ccrUjqSaM&t=240s).
+
 O CSV usa `timestamp,symbol,price,quantity`, com fuso explícito, preço em pontos e quantidade inteira. Use os negócios individualizados e o código completo do contrato WIN. O arquivo é lido em ordem com hash dos mesmos bytes usados na análise. Cada CSV pode ter até 256 MiB. Registre origem, calendário, janela, critérios de rolagem e exclusões ao preparar o lote.
 
 ## Validação cronológica
