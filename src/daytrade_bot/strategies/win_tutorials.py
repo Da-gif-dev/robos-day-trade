@@ -9,14 +9,20 @@ from typing import Sequence
 from ..domain import Candle
 from .masuda import TICK, Features, Signal, StrategyAgent, candle_stop, candle_trigger, cross, ema, strength
 
+KELTNER_SLOW = 60
+KELTNER_WIDTH = 2.0
+
 
 def weighted_average(values: Sequence[float]) -> float:
     return sum(i * value for i, value in enumerate(values, 1)) / (len(values) * (len(values) + 1) / 2)
 
 
 class TutorialFeatures(Features):
-    def __init__(self, bars: Sequence[Candle], minutes: int, *, context_m5: Sequence[Candle] = ()) -> None:
+    def __init__(self, bars: Sequence[Candle], minutes: int, *, context_m5: Sequence[Candle] = (),
+                 keltner: bool = False) -> None:
         super().__init__(bars)
+        if keltner:
+            self.ema[KELTNER_SLOW] = ema([bar.close for bar in bars], KELTNER_SLOW)
         self.trend_m5 = []
         if context_m5:
             closes_m5 = [bar.close for bar in context_m5]
@@ -172,5 +178,23 @@ def opening_breakout(f: Features, i: int, *, minutes: int) -> Signal | None:
 OPENING_TUTORIAL_AGENTS = tuple(
     StrategyAgent(f"rompimento_abertura_m{minutes}", minutes, OPEN_RANGE_MINUTES // minutes + 1,
                   partial(opening_breakout, minutes=minutes))
+    for minutes in (2, 5)
+)
+
+
+def keltner_pullback(f: Features, i: int) -> Signal | None:
+    center, slow = f.ema[20][i], f.ema[KELTNER_SLOW][i]
+    width = KELTNER_WIDTH * f.atr[i]
+    bar = f.bars[i]
+    if width <= 0:
+        return None
+    for side in (1, -1):
+        if side * (center - slow) > 0 and side * (center - bar.close) > width:
+            return Signal(side, candle_stop(bar, side), target=center)
+    return None
+
+
+KELTNER_TUTORIAL_AGENTS = tuple(
+    StrategyAgent(f"keltner_retorno_m{minutes}", minutes, KELTNER_SLOW, keltner_pullback)
     for minutes in (2, 5)
 )

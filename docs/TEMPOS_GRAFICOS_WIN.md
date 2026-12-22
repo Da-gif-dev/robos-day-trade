@@ -90,3 +90,9 @@ O BTG-ATS-A26 forneceu 574 sessões de desenvolvimento, 230 de validação e 419
 O modo `--rules abertura` compara a hipótese em M2 e M5 com o pullback M2 e o pivô M5 de referência. Cada sessão fixa a máxima e a mínima dos primeiros 30 minutos. A primeira barra posterior que fecha fora da faixa até 11h arma o gatilho um tick além de seu extremo. Um pavio sem fechamento fora da faixa deixa o sinal aberto à primeira confirmação posterior. O stop fica um tick dentro do nível rompido e o alvo é 1,5R. É avaliada uma tentativa por sessão. Horário, faixa e níveis são a formalização do projeto. [Estudo da abertura, posições 91, 97 e 99](REVISAO_PLAYLIST_WIN_LOTE_04.md).
 
 A execução conserva os perfis de custo M1, o atraso sob estresse e a validade de dois candles do gatilho. O limite das 11h refere-se ao fechamento de confirmação. Uma ordem já armada segue a validade simulada. [Resultados da rodada](BACKTEST_RESULTS.md#rompimento-da-abertura-em-m2-e-m5).
+
+## Retorno ao centro do Keltner
+
+O modo `--rules keltner` compara a regra em M2 e M5 com as referências Atom M2 e Masuda M5. A aula recomenda M5 ou períodos maiores. O caso de compra exige MME 20 acima da MME 60 e fechamento abaixo do canal de Keltner, com alvo na MME 20. A adaptação testa também M2 e o espelhamento na venda. Usa bandas a 2 ATR de 20 períodos com suavização de Wilder e no mínimo 60 barras fechadas da sessão. O stop fica um tick além do extremo adverso do candle de sinal. [Parâmetros na aula](https://www.youtube.com/watch?v=hzNDg1-f0To&t=229s) · [Exemplo de compra e alvo](https://www.youtube.com/watch?v=hzNDg1-f0To&t=477s).
+
+O alvo é fixado na MME 20 do sinal. A entrada é simulada na abertura elegível após o fechamento, com atraso no estresse e veto por salto de preço ou relação líquida de risco e retorno abaixo do mínimo. [Resultados](BACKTEST_RESULTS.md#retorno-ao-centro-do-keltner).

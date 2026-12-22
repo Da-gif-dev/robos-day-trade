@@ -27,3 +27,14 @@ O experimento usou 574 sessões de desenvolvimento, 230 de validação e os mesm
 | Abertura M5 | Estresse | 184 | −R$ 736 | 3,76% | 0,82 | 39,67% | 1,25 | 1,38% |
 
 Sob estresse, a expectância por operação foi de −R$ 8,66 em M2 e −R$ 4,00 em M5. Os intervalos empíricos de 95% para o P&L por sessão foram de −R$ 6,19 a −R$ 1,50 em M2 e de −R$ 4,80 a R$ 1,22 em M5.
+
+## Retorno ao centro do Keltner
+
+A rodada comparou o retorno ao centro do Keltner em 574 pregões de desenvolvimento, 230 de validação e 419 de diagnóstico já consultados até 28/11/2025. O Monte Carlo selecionou caixa. As duas regras ficaram abaixo de zero nos dois perfis de custo. O alinhamento de quatro médias em Renko teve teste sintético. [Regra M2/M5](TEMPOS_GRAFICOS_WIN.md#retorno-ao-centro-do-keltner) · [Regra Renko](RENKO_WIN.md).
+
+| Regra | Custos | Operações | P&L líquido | Expectância | Drawdown | Fator de lucro | Acerto |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Keltner M2 | Base | 552 | −R$ 1.320 | −R$ 2,39 | 6,24% | 0,70 | 13,41% |
+| Keltner M2 | Estresse | 389 | −R$ 2.219 | −R$ 5,70 | 8,99% | 0,53 | 19,54% |
+| Keltner M5 | Base | 126 | −R$ 503 | −R$ 3,99 | 2,23% | 0,64 | 14,29% |
+| Keltner M5 | Estresse | 86 | −R$ 634 | −R$ 7,37 | 2,61% | 0,52 | 15,12% |

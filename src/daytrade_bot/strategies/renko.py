@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 MID_TREND_PERIOD = 42
+WAVE_PERIODS = (9, 21, 42, 66)
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,7 +62,7 @@ class PullbackRenko:
     def update(self, bricks: tuple[Brick, ...], stamp: datetime, price: int) -> tuple[int, int] | None:
         for brick in bricks:
             self.count += 1
-            for length in (12, 20, 21, 26, MID_TREND_PERIOD, 55, 72):
+            for length in (9, 12, 20, 21, 26, MID_TREND_PERIOD, 55, 66, 72):
                 previous = self.means.get(length, brick.close)
                 self.means[length] = previous + 2 * (brick.close - previous) / (length + 1)
             line = self.means[26] - self.means[55]
@@ -80,7 +81,8 @@ class PullbackRenko:
         return self.limit_candidate(stamp, price)
 
     def limit_candidate(self, stamp: datetime, price: int, *, period: int = 21,
-                        histogram: bool = False, aligned_mid: bool = False) -> tuple[int, int] | None:
+                        histogram: bool = False, aligned_mid: bool = False,
+                        wave_alignment: bool = False) -> tuple[int, int] | None:
         if not self.side or self.trend_started is None or stamp - self.trend_started < timedelta(hours=1):
             return None
         momentum = self.means[12] - self.means[26]
@@ -89,6 +91,11 @@ class PullbackRenko:
         if aligned_mid:
             middle = self.means[MID_TREND_PERIOD]
             if min(self.side * (self.means[21] - middle), self.side * (middle - self.means[72])) <= 0:
+                return None
+        if wave_alignment:
+            aligned = all(self.side * (self.means[fast] - self.means[slow]) > 0
+                          for fast, slow in zip(WAVE_PERIODS, WAVE_PERIODS[1:]))
+            if not aligned:
                 return None
         mean = self.means[period]
         limit = math.floor(mean) if self.side == 1 else math.ceil(mean)

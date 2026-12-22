@@ -31,6 +31,8 @@ Com `--compare-histogram`, o replay compara o sinal da linha MACD 12/26 com o si
 
 Com `--compare-alignment`, a variante exige ordem estrita MME 21 > MME 42 > MME 72 para compra, e inversa para venda. Usa somente tijolos fechados. Conserva MACD 12/26, preço limite pela MME 21 e OCO fixo. Os períodos e o tamanho 6R são a adaptação. A variante pode participar da seleção cronológica com a mesma flag. O teste sintético confirmou o veto de uma média intermediária fora da ordem. [Demonstração do alinhamento em 8R](https://www.youtube.com/watch?v=NxXpJF-4Y8k&t=279s).
 
+O modo `--compare-waves` exige também a ordem estrita MME 9 > MME 21 > MME 42 > MME 66 para compra e a ordem inversa para venda. Transfere o filtro de um exemplo de WDO 3R para WIN 6R. Mantém o viés e o tempo mínimo definidos pelo par MME 21/72, o MACD 12/26, a ordem limite na MME 21 e o OCO fixo. Os testes sintéticos cobrem alinhamento, empate entre médias e execução pelo replay. A avaliação em negócios reais depende de cobertura histórica autorizada. [Exemplo em WDO 3R](https://www.youtube.com/watch?v=cQENvH0dGF4&t=73s).
+
 O CSV usa `timestamp,symbol,price,quantity`, com fuso explícito, preço em pontos e quantidade inteira. Use os negócios individualizados e o código completo do contrato WIN. O arquivo é lido em ordem com hash dos mesmos bytes usados na análise. Cada CSV pode ter até 256 MiB. Registre origem, calendário, janela, critérios de rolagem e exclusões ao preparar o lote.
 
 ## Validação cronológica

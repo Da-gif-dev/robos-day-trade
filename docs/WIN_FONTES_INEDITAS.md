@@ -10,3 +10,25 @@ O último pregão já consultado termina em **28/11/2025**. A próxima amostra c
 | Repositórios e arquivos públicos pesquisados | Um corpus WINFUT de junho de 2026 é citado em evidência técnica, mas o próprio repositório informa que não distribui os dados. Outro projeto lista CSVs locais sem redistribuição. O gist de WIN de 2026 tem dados diários, e o M1 publicado nele é de 2022. [go-mdc](https://github.com/marquesinteractive/go-mdc/blob/main/VALIDATION.md) · [win-wdo-quant-research](https://github.com/Tzaratin/win-wdo-quant-research#data) · [Gists](https://gist.github.com/alcindogandhi?direction=desc&sort=updated). |
 
 A busca identificou opções comerciais e nenhum arquivo inédito, disponível e autorizado para esta rodada. O trabalho prosseguiu com testes de causalidade e um diagnóstico do histórico já consultado. [Resultados](BACKTEST_RESULTS.md).
+
+## Verificações do lote 05
+
+| Fonte | Cobertura e acesso verificados |
+|---|---|
+| Trader.AI | O catálogo do conector retornou 46 símbolos. O WIN da B3 não estava disponível. |
+| Nelogica | O backtest tick a tick do Profit Ultra documenta cinco dias de WIN. A DLL Real Time documenta histórico de 30 dias, em chamadas de até 10 dias. A Base Histórica comercial fornece arquivos tick a tick via sFTP e lista WINFUT desde 2012. A disponibilidade de vencimentos individuais para o recorte precisa ser confirmada. [Profit Ultra](https://ajuda.nelogica.com.br/hc/pt-br/articles/33438216858011-Backtest-Tick-a-Tick) · [DLL Real Time](https://ajuda.nelogica.com.br/hc/pt-br/articles/11166353435035-Introdu%C3%A7%C3%A3o-ao-Produto-DLL-Real-Time) · [Requisição](https://ajuda.nelogica.com.br/hc/pt-br/articles/11973319153563-Como-requisitar-trades-hist%C3%B3ricos-com-a-ProfitDLL) · [Base Histórica](https://ajuda.nelogica.com.br/hc/pt-br/articles/11169188636443-Disponibilidade-de-Dados-Hist%C3%B3ricos-para-exporta%C3%A7%C3%A3o-em-CSV). |
+| MQL5 | A discussão menciona arquivos WIN/WDO M1 até junho de 2026 em oferta de troca. A publicação não entrega a amostra recente nem identifica autorização e convenção de rolagem. [Discussão](https://www.mql5.com/pt/forum/513073). |
+| Backtester e Market Data Cloud | O primeiro lista futuros em séries contínuas ajustadas no plano pago. O segundo anuncia candles intradiários e arquivo tick a tick em planos comerciais. Nenhum arquivo da amostra foi obtido. [Backtester](https://backtester.com.br/blog/backtesting-mini-indice-b3) · [Market Data Cloud](https://www.marketdatacloud.com.br/precos/). |
+| Boletins e arquivos da B3 | A página pública informa que seu conteúdo é de consulta informativa e veda coleta automatizada. A pesquisa usou as páginas oficiais de calendário e de vencimentos para enumerar as sessões. [Pesquisa por pregão](https://b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/market-data/historico/boletins-diarios/pesquisa-por-pregao/pesquisa-por-pregao/). |
+
+## Janela de 60 pregões para aquisição
+
+A janela proposta começa em 02/01/2026 e termina em 31/03/2026. Ela reúne os primeiros 60 dias de pregão regular de 2026 depois de excluir fins de semana, Carnaval e a abertura especial da Quarta-feira de Cinzas. A janela de pesquisa em cada data é 09h–17h em Brasília. O contrato muda na primeira sessão regular após o vencimento de fevereiro. A escolha foi registrada antes de obter os preços. [Calendário de negociação da B3](https://www.b3.com.br/pt_br/noticias/calendario-de-negociacao-da-b3-confira-o-funcionamento-da-bolsa-em-2026.htm) · [Vencimentos](https://www.b3.com.br/main.jsp?lumA=1&lumII=8A80CB81633FBF0B016340EB990C0D5E&lumPageId=8A6882694E91F2D4014E92D6BA5C1593).
+
+| Contrato | Datas inclusive | Sessões regulares esperadas |
+|---|---|---:|
+| WING26 | 02/01 a 13/02/2026 | 31 |
+| WINJ26 | 19/02 a 31/03/2026 | 29 |
+| Total | 02/01 a 31/03/2026 | 60 |
+
+Cruzar as datas recebidas com o calendário antes de rodar o teste. O replay temporal exige M1 completo, sem buracos, e blocos de desenvolvimento e validação anteriores. O Renko exige negócios em ordem, um vencimento por dia e um bloco anterior de pelo menos 60 sessões completas para selecionar e congelar a hipótese. A base BTG histórica cobre os candles, e fica pendente uma base negócio a negócio para o bloco anterior do Renko. Guardar licença, arquivo, hash e mapeamento do vencimento na proveniência. A busca desta rodada confirmou as datas esperadas, com **zero sessões inéditas de preços verificadas**. [Especificação](MARKET_DATA_SPEC.md) · [Protocolo](RESEARCH.md).

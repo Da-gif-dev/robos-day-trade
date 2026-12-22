@@ -7,8 +7,8 @@ from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import AGENTS, Features, Signal, aggregate
 from daytrade_bot.strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures, confirmed_hammer
 from daytrade_bot.strategies.win_tutorials import (
-    FILTERED_TUTORIAL_AGENTS, OPENING_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS, REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS,
-    TutorialFeatures, weighted_average,
+    FILTERED_TUTORIAL_AGENTS, KELTNER_TUTORIAL_AGENTS, OPENING_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS,
+    REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures, keltner_pullback, weighted_average,
 )
 from daytrade_bot.replay import AuditAgent, SessionAudit
 from daytrade_bot.win_research import LAST_REUSED_WIN, holdout_eligibility, require_unseen_holdout
@@ -192,6 +192,24 @@ class WinReplayTest(unittest.TestCase):
         self.assertEqual(agent.signals(late), {})
         short = Features(self.day({}, *inside[:7], (98, 100, 96, 97)).session.candles)
         self.assertEqual(agent.signals(short), {40: Signal(-1, stop=500, trigger=475)})
+
+    def test_keltner_uses_close_beyond_band_and_freezes_target_for_execution(self):
+        for side in (1, -1):
+            with self.subTest(side=side):
+                bar = (192, 196, 190, 193) if side == 1 else (208, 210, 204, 207)
+                original = self.day({}, bar).session.candles
+                features = TutorialFeatures(original, 5, keltner=True)
+                features.ema[20][0], features.ema[60][0], features.atr[0] = 1000, 1000 - side * 10, 15
+                expected = Signal(side, stop=945 if side == 1 else 1055, target=1000)
+                self.assertEqual(keltner_pullback(features, 0), expected)
+                features.atr[0] = 17.5
+                self.assertIsNone(keltner_pullback(features, 0))
+        for agent in KELTNER_TUTORIAL_AGENTS:
+            day = self.day({1: Signal(1, stop=945, target=1000)}, (192, 196, 190, 193),
+                           (191, 201, 190, 200), (200, 201, 199, 200), key=agent.key)
+            (trade,) = run((day,), agent.key, BASE).trades
+            self.assertEqual(trade.entry.timestamp, self.start + timedelta(minutes=1))
+            self.assertEqual(trade.exit_reason, "alvo_intrabar")
 
     def test_inside_bar_uses_inner_trigger_and_outer_stop_after_close(self):
         inside, _ = PATTERN_TUTORIAL_AGENTS

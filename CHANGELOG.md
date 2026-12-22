@@ -2,6 +2,8 @@
 
 ## Pesquisa atual
 
+- Revisados trechos de 32 aulas nas posições 124 a 165. Adicionados o retorno ao Keltner em M2/M5 e o alinhamento de quatro médias no Renko 6R. Registrada a janela proposta de 60 pregões de 2026 para a validação final.
+
 - Consultados 28 trechos nas posições 91 a 123. Implementados o rompimento de abertura em M2/M5 e a comparação de alinhamento 21/42/72 no Renko 6R. Registradas as fontes consultadas para pregões inéditos e o diagnóstico de abertura.
 
 - `65281e5` registra 29 aulas consultadas, testa harami M2 e estrela M5 no histórico revisitado, e compara filtro de histograma no Renko 6R com testes sintéticos.

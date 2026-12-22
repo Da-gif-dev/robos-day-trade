@@ -6,8 +6,8 @@ As versões em código estão nos módulos `masuda`, `masuda_refined`, `win_tuto
 |---|---|---|
 | Cruzamento e continuidade | MME com Keltner, filtros de ADX, MACD e variantes de pullback. Sinais só depois do fechamento. | Diagnósticos disponíveis. |
 | Reversão e retomada | Martelo, engolfo, harami, estrela, 1-2-3, inside bar. Cada versão usa extremos observáveis para gatilho e stop. | Diagnóstico em M2/M5. |
-| Retorno à média | Combina desvio em bandas com oscilador e saídas definidas. | Diagnóstico local em regras existentes. |
-| Renko 6R | Pullback MME 21/72, filtro MACD e variantes isoladas de alvo, validade, entrada pela MME 72, histograma e alinhamento com MME 42. | Simulação sintética. |
+| Retorno à média | Combina desvio em bandas com oscilador e saídas definidas. O experimento Keltner M2/M5 exige alinhamento 20/60 e retorno à MME 20. | Diagnóstico negativo para Keltner M2/M5. |
+| Renko 6R | Pullback MME 21/72, filtro MACD e variantes isoladas de alvo, validade, entrada pela MME 72, histograma e alinhamentos de três e quatro médias. | Simulação sintética. |
 | Opening Range Breakout | Faixa inicial de 30 minutos completos e primeiro fechamento fora dela em M2 ou M5. Gatilho além do candle confirmador e invalidação um tick dentro da faixa. Benchmark caixa. | Diagnóstico negativo. Teste inédito pendente. |
 | Failed Breakout e gaps | Definir o extremo antes da sessão, exigir fechamento de volta para dentro da faixa e confirmação posterior. Gap precisa de contratos e fechamentos comparáveis. | Pendente de especificação final e dados. |
 | VWAP Pullback e Mean Reversion | Separar reteste direcional de afastamento em lateral. Avaliar P&L por unidade e distinguir VWAP do candle de VWAP por negócio. | Variantes de VWAP disponíveis. Experimentos independentes pendentes. |

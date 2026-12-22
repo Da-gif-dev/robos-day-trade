@@ -112,6 +112,18 @@ class RenkoResearchTest(unittest.TestCase):
         strategy.means[42] = 30_000
         self.assertEqual(strategy.limit_candidate(stamp, 30_040, aligned_mid=True), (1, 30_010))
 
+    def test_wave_filter_requires_each_of_the_four_means_in_strict_order(self):
+        strategy = PullbackRenko()
+        stamp = self.start + timedelta(hours=1)
+        for side in (1, -1):
+            strategy.side, strategy.trend_started = side, self.start
+            strategy.means = {9: 30_000 + side * 30, 12: 30_000 + side * 20, 21: 30_000,
+                              26: 30_000, 42: 30_000 - side * 10, 66: 30_000 - side * 20}
+            price = 30_000 + side * 40
+            self.assertEqual(strategy.limit_candidate(stamp, price, wave_alignment=True), (side, 30_000))
+            strategy.means[9] = strategy.means[21]
+            self.assertIsNone(strategy.limit_candidate(stamp, price, wave_alignment=True))
+
     def test_replay_consumes_sorted_prints_and_reports_completed_bricks(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "ticks.csv"
@@ -123,7 +135,7 @@ class RenkoResearchTest(unittest.TestCase):
                     trade = self.trade(i * 60, price)
                     writer.writerow((trade.timestamp.isoformat(), trade.symbol, price * 5, 1))
             result = replay((path,), "synthetic", details=True, compare_targets=True, compare_slow_entry=True,
-                            compare_alignment=True)
+                            compare_alignment=True, compare_waves=True)
         self.assertEqual(result["coverage"][0]["bricks"], 158)
         self.assertFalse(result["coverage"][0]["expected_session_edges_observed"])
         self.assertEqual(result["results"]["base"]["trades"], 1)
@@ -133,6 +145,8 @@ class RenkoResearchTest(unittest.TestCase):
         self.assertEqual(result["entry_comparison"]["mme72_entry"]["base"]["trades"], 0)
         self.assertEqual(result["alignment_comparison"]["variant_ema_periods"], [21, 42, 72])
         self.assertEqual(result["alignment_comparison"]["ema_alignment"]["base"]["trades"], 1)
+        self.assertEqual(result["wave_comparison"]["added_ema_periods"], [9, 21, 42, 66])
+        self.assertEqual(result["wave_comparison"]["wave_alignment"]["base"]["trades"], 1)
         self.assertEqual(result["status"], "research_only")
 
     def test_selection_uses_only_previous_window_and_rejects_incomplete_sessions(self):
