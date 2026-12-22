@@ -91,6 +91,17 @@ class RenkoResearchTest(unittest.TestCase):
         self.assertLess(slow_entry[1], fast_entry[1])
         self.assertIsNone(strategy.limit_candidate(stamp, slow_entry[1], period=72))
 
+    def test_renko_histogram_can_veto_entry_while_line_is_positive(self):
+        strategy = PullbackRenko()
+        strategy.side, strategy.trend_started = 1, self.start
+        strategy.means = {12: 30_030, 21: 30_010, 26: 30_020, 55: 30_000}
+        stamp = self.start + timedelta(hours=1)
+        strategy.macd_signal = 22
+        self.assertEqual(strategy.limit_candidate(stamp, 30_040), (1, 30_010))
+        self.assertIsNone(strategy.limit_candidate(stamp, 30_040, histogram=True))
+        strategy.macd_signal = 19
+        self.assertEqual(strategy.limit_candidate(stamp, 30_040, histogram=True), (1, 30_010))
+
     def test_replay_consumes_sorted_prints_and_reports_completed_bricks(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "ticks.csv"

@@ -71,3 +71,16 @@ O diagnóstico usou as mesmas 1.223 sessões do BTG-ATS-A26. Caixa foi a escolha
 |---|---:|---:|
 | Inside bar M2 | 1.671 · −R$ 6.081 | 1.660 · −R$ 10.923 |
 | Reversão 1-2-3 M5 | 1.565 · −R$ 2.620 | 1.530 · −R$ 7.133 |
+
+## Harami M2 e estrela M5
+
+O modo `--rules aulas-reversao` compara as duas novas hipóteses com o pullback M2 e o pivô M5 de referência. A vela intermediária tem corpo de até metade da primeira e a terceira fecha além do meio do corpo da primeira na direção da reversão. O harami exige corpo intermediário dentro do primeiro. A estrela exige pausa no lado do movimento anterior em relação ao ponto médio. A entrada e o stop ficam um tick além dos respectivos extremos da confirmação, com alvo de 1,5R. Os tempos, limiares, espelhamento e alvo são escolhas do projeto. [Harami confirmado, 2:43–4:00](https://www.youtube.com/watch?v=KflOWgp-HI4&t=163s) · [Estrela da manhã, 0:18–1:30](https://www.youtube.com/watch?v=2AABOk_y19A&t=18s).
+
+O BTG-ATS-A26 forneceu 574 sessões de desenvolvimento, 230 de validação e 419 de diagnóstico em datas já analisadas. Caixa foi a escolha cronológica. O drawdown usa as marcações do replay M1 e a exposição representa a fração das barras com posição. [Dados BTG-ATS-A26](https://alphalab.btgpactual.com/datasets/publication:7a74b3ae-90e0-4393-b1e0-01e61c0bedba).
+
+| Hipótese | Custos | Operações | P&L líquido | Drawdown | Fator de lucro | Acerto | Payoff | Exposição |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Harami M2 | Base | 240 | −R$ 101 | 2,36% | 0,97 | 40,00% | 1,46 | 1,86% |
+| Harami M2 | Estresse | 201 | −R$ 437 | 3,19% | 0,88 | 40,30% | 1,30 | 1,94% |
+| Estrela M5 | Base | 492 | −R$ 1.753 | 9,82% | 0,86 | 41,46% | 1,21 | 9,77% |
+| Estrela M5 | Estresse | 446 | −R$ 1.940 | 9,39% | 0,84 | 40,58% | 1,23 | 10,20% |

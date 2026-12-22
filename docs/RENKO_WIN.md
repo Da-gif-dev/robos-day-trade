@@ -27,6 +27,8 @@ Com `--compare-expiry`, uma variante adicional conserva o OCO fixo e cancela a e
 
 Com `--compare-slow-entry`, o replay acrescenta uma variante que usa a **MME 72** dos tijolos encerrados para o preço da ordem limite. Ela compartilha a direção pelas MME 21/72, o aquecimento, o MACD, a duração da tendência e o stop e alvo fixos de 100/150 pontos da referência MME 21. Na comparação cronológica a variante entra na lista antes da seleção, quando a flag é usada. A aula combina a entrada na média com outras referências de saída. O teste mantém as saídas fixas para medir apenas a mudança da entrada. [Aula dos gatilhos Renko, 4:00–4:57](https://www.youtube.com/watch?v=d9ccrUjqSaM&t=240s).
 
+Com `--compare-histogram`, o replay compara o sinal da linha MACD 12/26 com o sinal do histograma 26/55/9, mantendo entrada pela MME 21 e OCO fixo de 100/150 pontos. O cálculo atualiza a linha e a média do sinal a cada tijolo fechado. A aula mostra uma composição mais ampla em 5R. A adaptação testa isoladamente o sinal do histograma no 6R. Os testes com tijolos sintéticos verificaram o veto quando a linha e o histograma divergem. [MACD histograma no Renko, 8:13–10:11](https://www.youtube.com/watch?v=X6_-sQ2TLQ8&t=493s).
+
 O CSV usa `timestamp,symbol,price,quantity`, com fuso explícito, preço em pontos e quantidade inteira. Use os negócios individualizados e o código completo do contrato WIN. O arquivo é lido em ordem com hash dos mesmos bytes usados na análise. Cada CSV pode ter até 256 MiB. Registre origem, calendário, janela, critérios de rolagem e exclusões ao preparar o lote.
 
 ## Validação cronológica

@@ -54,13 +54,16 @@ class PullbackRenko:
         self.trend_started: datetime | None = None
         self.last_close: int | None = None
         self.atr: float | None = None
+        self.macd_signal = 0.0
 
     def update(self, bricks: tuple[Brick, ...], stamp: datetime, price: int) -> tuple[int, int] | None:
         for brick in bricks:
             self.count += 1
-            for length in (12, 20, 21, 26, 72):
+            for length in (12, 20, 21, 26, 55, 72):
                 previous = self.means.get(length, brick.close)
                 self.means[length] = previous + 2 * (brick.close - previous) / (length + 1)
+            line = self.means[26] - self.means[55]
+            self.macd_signal += (line - self.macd_signal) / 5  # MME 9 da linha 26/55.
             if self.last_close is None:
                 self.last_close = brick.opening
             span = max(brick.close, brick.opening, self.last_close) - min(brick.close, brick.opening, self.last_close)
@@ -74,13 +77,16 @@ class PullbackRenko:
                 self.side, self.trend_started = trend, stamp
         return self.limit_candidate(stamp, price)
 
-    def limit_candidate(self, stamp: datetime, price: int, *, period: int = 21) -> tuple[int, int] | None:
+    def limit_candidate(self, stamp: datetime, price: int, *, period: int = 21,
+                        histogram: bool = False) -> tuple[int, int] | None:
         if not self.side or self.trend_started is None or stamp - self.trend_started < timedelta(hours=1):
             return None
-        fast, slow = self.means[12], self.means[26]
+        momentum = self.means[12] - self.means[26]
+        if histogram:
+            momentum = self.means[26] - self.means[55] - self.macd_signal
         mean = self.means[period]
         limit = math.floor(mean) if self.side == 1 else math.ceil(mean)
-        if min(self.side * (fast - slow), self.side * (price - limit)) <= 0:
+        if min(self.side * momentum, self.side * (price - limit)) <= 0:
             return None
         return self.side, limit
 

@@ -205,7 +205,7 @@ class TickReplay:
 
 def replay(
     paths: Sequence[Path], source: str, *, details: bool = False, compare_targets: bool = False,
-    compare_expiry: bool = False, compare_slow_entry: bool = False,
+    compare_expiry: bool = False, compare_slow_entry: bool = False, compare_histogram: bool = False,
     holdout_start: date | None = None, fresh_after: date | None = None,
     selection_path: Path | None = None,
 ) -> dict:
@@ -224,6 +224,8 @@ def replay(
         variants["expires_5m"] = LIMIT_LIFETIME
     if compare_slow_entry:
         variants["mme72_entry"] = None
+    if compare_histogram:
+        variants["macd_histogram"] = None
     engines = new_replays(variants)
     trades = (trade for path in paths for trade in read_prints(path, hashes))
     coverage = []
@@ -242,6 +244,8 @@ def replay(
                 "validation_start": coverage[0]["day"], "validation_end": coverage[-1]["day"],
                 "profiles": {label: asdict(profile) for label, profile in PROFILES.items()},
                 "entry_ema_periods": {name: SLOW_ENTRY_PERIOD if name == "mme72_entry" else 21 for name in variants},
+                "momentum_filters": {name: "histogram_26_55_9" if name == "macd_histogram" else "macd_line_12_26"
+                                     for name in variants},
                 "limit_lifetime_seconds": LIMIT_LIFETIME.total_seconds(),
                 "stop_points": STOP_TICKS * TICK, "fixed_target_points": TARGET_TICKS * TICK,
             })
@@ -267,8 +271,11 @@ def replay(
                 bricks_seen += len(bricks)
                 candidate = strategy.update(bricks, print_.timestamp, print_.price)
                 for name, profiles in engines.items():
-                    entry = (strategy.limit_candidate(print_.timestamp, print_.price, period=SLOW_ENTRY_PERIOD)
-                             if name == "mme72_entry" else candidate)
+                    entry = candidate
+                    if name == "mme72_entry":
+                        entry = strategy.limit_candidate(print_.timestamp, print_.price, period=SLOW_ENTRY_PERIOD)
+                    elif name == "macd_histogram":
+                        entry = strategy.limit_candidate(print_.timestamp, print_.price, histogram=True)
                     target = strategy.keltner_target(entry[0]) if name == "keltner" and entry else None
                     for engine in profiles.values():
                         engine.replace_limit(entry, print_, target=target)
@@ -303,6 +310,9 @@ def replay(
     if "mme72_entry" in results:
         report["entry_comparison"] = {"reference_ema_bricks": 21, "variant_ema_bricks": SLOW_ENTRY_PERIOD,
                                       "mme72_entry": results["mme72_entry"]}
+    if "macd_histogram" in results:
+        report["momentum_comparison"] = {"reference_macd_line": [12, 26], "variant_macd_histogram": [26, 55, 9],
+                                         "macd_histogram": results["macd_histogram"]}
     if validation is not None:
         selected = validation["selected"]
         final_coverage_ok = adequate_coverage(coverage[holdout_offset:])
@@ -353,6 +363,7 @@ def main() -> None:
     parser.add_argument("--compare-targets", action="store_true", help="compara alvo fixo e banda de Keltner")
     parser.add_argument("--compare-expiry", action="store_true", help="compara a ordem original e a validade de 5 minutos")
     parser.add_argument("--compare-slow-entry", action="store_true", help="compara os limites nas MME 21 e 72")
+    parser.add_argument("--compare-histogram", action="store_true", help="compara linha MACD e histograma no Renko 6R")
     parser.add_argument("--holdout-start", type=date.fromisoformat, help="início do teste final inédito")
     parser.add_argument("--fresh-after", type=date.fromisoformat, help="última data consultada")
     args = parser.parse_args()
@@ -361,7 +372,7 @@ def main() -> None:
             raise ValueError(f"use até {MAX_CSV_FILES} CSVs e um caminho de relatório .json que ainda não exista")
         result = replay(args.csv, provenance_label(args.source), details=args.details,
                         compare_targets=args.compare_targets, compare_expiry=args.compare_expiry,
-                        compare_slow_entry=args.compare_slow_entry,
+                        compare_slow_entry=args.compare_slow_entry, compare_histogram=args.compare_histogram,
                         holdout_start=args.holdout_start, fresh_after=args.fresh_after,
                         selection_path=args.report.with_suffix(".selection.json") if args.holdout_start else None)
         write_json(args.report, result)

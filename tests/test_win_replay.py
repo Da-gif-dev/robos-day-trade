@@ -7,7 +7,8 @@ from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import AGENTS, Features, Signal, aggregate
 from daytrade_bot.strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures, confirmed_hammer
 from daytrade_bot.strategies.win_tutorials import (
-    FILTERED_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures, weighted_average,
+    FILTERED_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS, REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS,
+    TutorialFeatures, weighted_average,
 )
 from daytrade_bot.win_research import LAST_REUSED_WIN, require_unseen_holdout
 from daytrade_bot.win_replay import BASE, STRESS, WINDOW, PreparedDay, Prices, context_allows, regime_at, run, ticks
@@ -153,6 +154,20 @@ class WinReplayTest(unittest.TestCase):
         candles = self.day({}, *rows).session.candles
         self.assertEqual(inside.signals(Features(candles)), {48: Signal(1, stop=1000, trigger=1045)})
         self.assertEqual(inside.signals(Features(candles[:-1])), {})
+
+    def test_reversal_detectors_wait_for_confirmation_and_distinguish_the_small_body(self):
+        harami, star = REVERSAL_TUTORIAL_AGENTS
+        rows = [(230, 232, 228, 230), (229, 231, 227, 229), (223, 225, 221, 223),
+                (222, 223, 197, 200), (202, 205, 198, 204), (203, 216, 201, 215)]
+        day = self.day({}, *rows).session.candles
+        self.assertEqual(harami.signals(Features(day[:-1])), {})
+        signal = Signal(1, stop=1000, trigger=1085)
+        self.assertEqual(harami.signals(Features(day)), {12: signal})
+        self.assertEqual(star.signals(Features(day)), {30: signal})
+        rows[4] = (198, 201, 195, 196)
+        outside = Features(self.day({}, *rows).session.candles)
+        self.assertEqual(harami.signals(outside), {})
+        self.assertEqual(star.signals(outside), {30: signal})
 
     def test_three_candle_reversal_uses_third_candle_and_mirrors_short(self):
         _, reversal = PATTERN_TUTORIAL_AGENTS

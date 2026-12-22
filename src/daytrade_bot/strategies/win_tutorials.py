@@ -113,3 +113,36 @@ PATTERN_TUTORIAL_AGENTS = (
     StrategyAgent("inside_bar_m2", 2, 24, inside_breakout),
     StrategyAgent("reversao_123_m5", 5, 6, three_candle_reversal),
 )
+
+
+def three_bar_reversal(f: Features, i: int, *, harami: bool) -> Signal | None:
+    first, pause, confirmation = f.bars[i - 2:i + 1]
+    first_low, first_high = sorted((first.open, first.close))
+    first_body = first_high - first_low
+    pause_low, pause_high = sorted((pause.open, pause.close))
+    if 2 * (pause_high - pause_low) > first_body:
+        return None
+    if harami and not (first_low < pause_low <= pause_high < first_high):
+        return None
+    midpoint = (first_low + first_high) / 2
+    pause_midpoint = (pause_low + pause_high) / 2
+    for side in (1, -1):
+        if (side * (f.bars[i - 5].close - first.close) > 0 and strength(first, -side)
+                and (harami or side * (pause_midpoint - midpoint) < 0)
+                and strength(confirmation, side) and side * (confirmation.close - midpoint) > 0):
+            return Signal(side, candle_stop(confirmation, side), trigger=candle_trigger(confirmation, side))
+    return None
+
+
+def confirmed_harami(f: Features, i: int) -> Signal | None:
+    return three_bar_reversal(f, i, harami=True)
+
+
+def confirmed_star(f: Features, i: int) -> Signal | None:
+    return three_bar_reversal(f, i, harami=False)
+
+
+REVERSAL_TUTORIAL_AGENTS = (
+    StrategyAgent("harami_confirmado_m2", 2, 6, confirmed_harami),
+    StrategyAgent("estrela_confirmada_m5", 5, 6, confirmed_star),
+)

@@ -2,7 +2,7 @@
 
 O catálogo do projeto conserva a numeração original que o YouTube apresenta quando a opção **Exibir vídeos indisponíveis** está ativa. A conferência encontrou **1.323 links** e **96 posições sem link público**. As posições sem identificação ficam na fila de acesso. O registro anterior numerava somente os itens visíveis. A correspondência entre os dois registros usa o ID estável do vídeo. [Playlist de origem](https://www.youtube.com/playlist?list=PL4dPKG5K74yEOoJl7ZjNyFrh3XYhs66hH) · [Catálogo das 1.419 posições](catalogo_playlist_win.json) · [Notas já publicadas](ESTUDO_PLAYLIST_WIN.md).
 
-O catálogo inclui as 46 revisões recuperadas do estudo inicial e mais 24 do lote seguinte. Sete vídeos estão registrados como acessíveis pelo player sem legendas. Revisões por trecho, cobertura integral do conteúdo pela legenda ou pelo áudio e cobertura integral do vídeo têm contagens próprias. [Lote 02](REVISAO_PLAYLIST_WIN_LOTE_02.md).
+O catálogo reúne 99 revisões de trechos. Sete vídeos foram registrados como acessíveis pelo player sem legendas. Revisões por trecho, cobertura integral do conteúdo pela legenda ou pelo áudio e cobertura integral do vídeo têm contagens próprias. [Lote 02](REVISAO_PLAYLIST_WIN_LOTE_02.md) · [Lote 03](REVISAO_PLAYLIST_WIN_LOTE_03.md).
 
 ## Escolher o próximo lote
 

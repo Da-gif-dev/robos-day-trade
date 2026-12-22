@@ -12,7 +12,9 @@ from .market_data import Session, SessionSpec
 from .replay import AuditAgent, RoundTrip, SessionAudit
 from .strategies.masuda import AGENTS, TICK, Features, Signal, aggregate
 from .strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures
-from .strategies.win_tutorials import FILTERED_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures
+from .strategies.win_tutorials import (
+    FILTERED_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS, REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures,
+)
 
 WINDOW = SessionSpec(start=time(9), end=time(17))
 REAL_PER_TICK = 1
@@ -106,14 +108,16 @@ def context_allows(key: str, signal: Signal, regime: tuple[int, float]) -> bool:
 def prepare(
     sessions: Sequence[Session], *, contextual: bool = False, refined: bool = False,
     signal_minutes: int | None = None, tutorials: bool = False, filtered_tutorials: bool = False,
-    pattern_tutorials: bool = False,
+    pattern_tutorials: bool = False, reversal_tutorials: bool = False,
 ) -> tuple[PreparedDay, ...]:
-    tutorials = tutorials or filtered_tutorials or pattern_tutorials
+    tutorials = tutorials or filtered_tutorials or pattern_tutorials or reversal_tutorials
     agents = TUTORIAL_AGENTS if tutorials else REFINED_AGENTS if refined else AGENTS
     if filtered_tutorials:
         agents = (*agents, *FILTERED_TUTORIAL_AGENTS)
     if pattern_tutorials:
         agents = (*agents, *PATTERN_TUTORIAL_AGENTS)
+    if reversal_tutorials:
+        agents = (*agents, *REVERSAL_TUTORIAL_AGENTS)
     if signal_minutes not in (None, 1, 2, 5):
         raise ValueError("compare sinais dos agentes em 1, 2 ou 5 minutos")
     if signal_minutes is not None:
@@ -220,7 +224,8 @@ def close_position(position: Position, raw: int, stamp: datetime, reason: str, c
 
 
 def run(days: Sequence[PreparedDay], key: str, costs: Costs, *, contextual: bool = False) -> AuditAgent:
-    agent = next(agent for agent in (*AGENTS, *TUTORIAL_AGENTS, *FILTERED_TUTORIAL_AGENTS, *PATTERN_TUTORIAL_AGENTS)
+    agent = next(agent for agent in (*AGENTS, *TUTORIAL_AGENTS, *FILTERED_TUTORIAL_AGENTS,
+                                     *PATTERN_TUTORIAL_AGENTS, *REVERSAL_TUTORIAL_AGENTS)
                  if agent.key == key)
     audit = AuditAgent(INITIAL_CASH)
     cash = INITIAL_CASH
