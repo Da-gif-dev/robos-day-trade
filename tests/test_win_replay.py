@@ -7,12 +7,12 @@ from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import AGENTS, Features, Signal, aggregate
 from daytrade_bot.strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures, confirmed_hammer
 from daytrade_bot.strategies.win_tutorials import (
-    FILTERED_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS, REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS,
+    FILTERED_TUTORIAL_AGENTS, OPENING_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS, REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS,
     TutorialFeatures, weighted_average,
 )
 from daytrade_bot.replay import AuditAgent, SessionAudit
 from daytrade_bot.win_research import LAST_REUSED_WIN, holdout_eligibility, require_unseen_holdout
-from daytrade_bot.win_replay import BASE, STRESS, WINDOW, PreparedDay, Prices, context_allows, regime_at, run, ticks
+from daytrade_bot.win_replay import BASE, STRESS, WINDOW, PreparedDay, Prices, context_allows, prepare, regime_at, run, ticks
 
 
 class WinReplayTest(unittest.TestCase):
@@ -172,6 +172,26 @@ class WinReplayTest(unittest.TestCase):
         self.assertGreater(stats["sharpe_annualized"], 0)
         self.assertGreater(stats["sortino_annualized"], 0)
         self.assertIsNone(stats["calmar_annualized"])
+
+    def test_opening_breakout_waits_until_range_closes_and_fires_only_once(self):
+        with self.assertRaisesRegex(ValueError, "M2 e M5"):
+            prepare((), opening_tutorials=True, signal_minutes=1)
+        for agent in OPENING_TUTORIAL_AGENTS:
+            with self.subTest(minutes=agent.minutes):
+                opening = [(100, 101, 99, 100)] * (30 // agent.minutes)
+                following = [(101, 104, 100, 103), (103, 105, 97, 97)]
+                early = Features(self.day({}, *opening).session.candles)
+                self.assertEqual(agent.signals(early), {})
+                full = Features(self.day({}, *opening, *following).session.candles)
+                self.assertEqual(agent.signals(full), {30 + agent.minutes: Signal(1, stop=500, trigger=525)})
+
+    def test_opening_breakout_ignores_wick_and_late_breakout(self):
+        agent = OPENING_TUTORIAL_AGENTS[1]
+        inside = [(100, 101, 99, 100)] * 6 + [(100, 105, 98, 100)] * 18
+        late = Features(self.day({}, *inside, (102, 106, 101, 105)).session.candles)
+        self.assertEqual(agent.signals(late), {})
+        short = Features(self.day({}, *inside[:7], (98, 100, 96, 97)).session.candles)
+        self.assertEqual(agent.signals(short), {40: Signal(-1, stop=500, trigger=475)})
 
     def test_inside_bar_uses_inner_trigger_and_outer_stop_after_close(self):
         inside, _ = PATTERN_TUTORIAL_AGENTS

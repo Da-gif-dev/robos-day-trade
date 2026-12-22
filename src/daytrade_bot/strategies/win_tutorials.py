@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from statistics import fmean
 from typing import Sequence
 
@@ -145,4 +146,31 @@ def confirmed_star(f: Features, i: int) -> Signal | None:
 REVERSAL_TUTORIAL_AGENTS = (
     StrategyAgent("harami_confirmado_m2", 2, 6, confirmed_harami),
     StrategyAgent("estrela_confirmada_m5", 5, 6, confirmed_star),
+)
+
+
+OPEN_RANGE_MINUTES = 30
+LAST_OPEN_SIGNAL_MINUTE = 120
+
+
+def opening_breakout(f: Features, i: int, *, minutes: int) -> Signal | None:
+    opening_bars = OPEN_RANGE_MINUTES // minutes
+    if i < opening_bars or (i + 1) * minutes > LAST_OPEN_SIGNAL_MINUTE:
+        return None
+    opening = f.bars[:opening_bars]
+    low, high = min(bar.low for bar in opening), max(bar.high for bar in opening)
+    if low == high or any(not low <= bar.close <= high for bar in f.bars[opening_bars:i]):
+        return None
+    confirmation = f.bars[i]
+    if confirmation.close > high:
+        return Signal(1, stop=high - TICK, trigger=candle_trigger(confirmation, 1))
+    if confirmation.close < low:
+        return Signal(-1, stop=low + TICK, trigger=candle_trigger(confirmation, -1))
+    return None
+
+
+OPENING_TUTORIAL_AGENTS = tuple(
+    StrategyAgent(f"rompimento_abertura_m{minutes}", minutes, OPEN_RANGE_MINUTES // minutes + 1,
+                  partial(opening_breakout, minutes=minutes))
+    for minutes in (2, 5)
 )

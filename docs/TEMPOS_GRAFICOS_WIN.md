@@ -84,3 +84,9 @@ O BTG-ATS-A26 forneceu 574 sessões de desenvolvimento, 230 de validação e 419
 | Harami M2 | Estresse | 201 | −R$ 437 | 3,19% | 0,88 | 40,30% | 1,30 | 1,94% |
 | Estrela M5 | Base | 492 | −R$ 1.753 | 9,82% | 0,86 | 41,46% | 1,21 | 9,77% |
 | Estrela M5 | Estresse | 446 | −R$ 1.940 | 9,39% | 0,84 | 40,58% | 1,23 | 10,20% |
+
+## Rompimento da faixa de abertura
+
+O modo `--rules abertura` compara a hipótese em M2 e M5 com o pullback M2 e o pivô M5 de referência. Cada sessão fixa a máxima e a mínima dos primeiros 30 minutos. A primeira barra posterior que fecha fora da faixa até 11h arma o gatilho um tick além de seu extremo. Um pavio sem fechamento fora da faixa deixa o sinal aberto à primeira confirmação posterior. O stop fica um tick dentro do nível rompido e o alvo é 1,5R. É avaliada uma tentativa por sessão. Horário, faixa e níveis são a formalização do projeto. [Estudo da abertura, posições 91, 97 e 99](REVISAO_PLAYLIST_WIN_LOTE_04.md).
+
+A execução conserva os perfis de custo M1, o atraso sob estresse e a validade de dois candles do gatilho. O limite das 11h refere-se ao fechamento de confirmação. Uma ordem já armada segue a validade simulada. [Resultados da rodada](BACKTEST_RESULTS.md#rompimento-da-abertura-em-m2-e-m5).

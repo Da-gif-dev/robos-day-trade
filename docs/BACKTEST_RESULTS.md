@@ -14,3 +14,16 @@ Drawdown, fator de lucro, taxa de acerto, payoff e exposição de cada perfil co
 O Renko 6R com histograma passou nos testes de comportamento com dados sintéticos. A amostra gratuita da NegocIA observada em dezembro de 2026 contém WDO de 27/11/2026. O Profit Web apresentou login e nenhum novo arquivo do WIN apareceu no workspace. A validação do WIN em pregões inéditos aguarda acesso. [Replay da Nelogica](https://ajuda.nelogica.com.br/hc/pt-br/articles/360043469772-Replay-de-Mercado) · [Amostra da NegocIA](https://negociab3.com.br/ticks/).
 
 O registro do torneio usa os estados `Research`, `Candidate`, `Backtested`, `Rejected`, `Paper Trading`, `Champion`, `Challenger` e `Suspended` como estágios documentais. Neste lote, as duas variantes em candles ficaram em `Rejected` no diagnóstico e o histograma permanece em `Research`. O código registra `research_only` para o lote. Falta versionar transições e atribuir um Champion após validação independente.
+
+## Rompimento da abertura em M2 e M5
+
+O experimento usou 574 sessões de desenvolvimento, 230 de validação e os mesmos 419 pregões de diagnóstico até 28/11/2025. Caixa venceu na seleção. A validação em pregões inéditos segue pendente para os dois modos temporais. O Renko com MME 42 teve apenas teste sintético. [Regras completas](TEMPOS_GRAFICOS_WIN.md#rompimento-da-faixa-de-abertura) · [Fontes de dados investigadas](WIN_FONTES_INEDITAS.md).
+
+| Regra | Custos | Op. | P&L líquido | Drawdown | Fator de lucro | Acerto | Payoff | Exposição |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Abertura M2 | Base | 270 | −R$ 1.459 | 6,25% | 0,63 | 29,63% | 1,50 | 0,86% |
+| Abertura M2 | Estresse | 185 | −R$ 1.603 | 6,69% | 0,57 | 32,43% | 1,19 | 0,86% |
+| Abertura M5 | Base | 239 | −R$ 676 | 3,33% | 0,85 | 35,56% | 1,53 | 1,39% |
+| Abertura M5 | Estresse | 184 | −R$ 736 | 3,76% | 0,82 | 39,67% | 1,25 | 1,38% |
+
+Sob estresse, a expectância por operação foi de −R$ 8,66 em M2 e −R$ 4,00 em M5. Os intervalos empíricos de 95% para o P&L por sessão foram de −R$ 6,19 a −R$ 1,50 em M2 e de −R$ 4,80 a R$ 1,22 em M5.

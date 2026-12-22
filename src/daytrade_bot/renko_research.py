@@ -20,7 +20,7 @@ from .domain import Fill, Side
 from .monte_carlo import CandidatePath, MonteCarloAgent, MonteCarloConfig
 from .replay import AuditAgent, SessionAudit
 from .strategies.masuda import TICK
-from .strategies.renko import PullbackRenko, RenkoBuilder
+from .strategies.renko import MID_TREND_PERIOD, PullbackRenko, RenkoBuilder
 from .win_replay import (
     DAILY_LOSS, EQUITY_FLOOR, INITIAL_CASH, MAX_NOTIONAL, MAX_TRADES,
     REAL_PER_TICK, TRADE_RISK, WINDOW, Costs, Position, close_position, ticks,
@@ -206,7 +206,7 @@ class TickReplay:
 def replay(
     paths: Sequence[Path], source: str, *, details: bool = False, compare_targets: bool = False,
     compare_expiry: bool = False, compare_slow_entry: bool = False, compare_histogram: bool = False,
-    holdout_start: date | None = None, fresh_after: date | None = None,
+    compare_alignment: bool = False, holdout_start: date | None = None, fresh_after: date | None = None,
     selection_path: Path | None = None,
 ) -> dict:
     if (holdout_start is None) != (fresh_after is None) or (holdout_start is None) != (selection_path is None):
@@ -226,6 +226,8 @@ def replay(
         variants["mme72_entry"] = None
     if compare_histogram:
         variants["macd_histogram"] = None
+    if compare_alignment:
+        variants["ema_alignment"] = None
     engines = new_replays(variants)
     trades = (trade for path in paths for trade in read_prints(path, hashes))
     coverage = []
@@ -246,6 +248,8 @@ def replay(
                 "entry_ema_periods": {name: SLOW_ENTRY_PERIOD if name == "mme72_entry" else 21 for name in variants},
                 "momentum_filters": {name: "histogram_26_55_9" if name == "macd_histogram" else "macd_line_12_26"
                                      for name in variants},
+                "trend_ema_periods": {name: [21, MID_TREND_PERIOD, 72] if name == "ema_alignment" else [21, 72]
+                                      for name in variants},
                 "limit_lifetime_seconds": LIMIT_LIFETIME.total_seconds(),
                 "stop_points": STOP_TICKS * TICK, "fixed_target_points": TARGET_TICKS * TICK,
             })
@@ -276,6 +280,8 @@ def replay(
                         entry = strategy.limit_candidate(print_.timestamp, print_.price, period=SLOW_ENTRY_PERIOD)
                     elif name == "macd_histogram":
                         entry = strategy.limit_candidate(print_.timestamp, print_.price, histogram=True)
+                    elif name == "ema_alignment":
+                        entry = strategy.limit_candidate(print_.timestamp, print_.price, aligned_mid=True)
                     target = strategy.keltner_target(entry[0]) if name == "keltner" and entry else None
                     for engine in profiles.values():
                         engine.replace_limit(entry, print_, target=target)
@@ -313,6 +319,10 @@ def replay(
     if "macd_histogram" in results:
         report["momentum_comparison"] = {"reference_macd_line": [12, 26], "variant_macd_histogram": [26, 55, 9],
                                          "macd_histogram": results["macd_histogram"]}
+    if "ema_alignment" in results:
+        report["alignment_comparison"] = {"reference_ema_periods": [21, 72],
+                                          "variant_ema_periods": [21, MID_TREND_PERIOD, 72],
+                                          "ema_alignment": results["ema_alignment"]}
     if validation is not None:
         selected = validation["selected"]
         final_coverage_ok = adequate_coverage(coverage[holdout_offset:])
@@ -364,6 +374,7 @@ def main() -> None:
     parser.add_argument("--compare-expiry", action="store_true", help="compara a ordem original e a validade de 5 minutos")
     parser.add_argument("--compare-slow-entry", action="store_true", help="compara os limites nas MME 21 e 72")
     parser.add_argument("--compare-histogram", action="store_true", help="compara linha MACD e histograma no Renko 6R")
+    parser.add_argument("--compare-alignment", action="store_true", help="adiciona alinhamento da MME 42")
     parser.add_argument("--holdout-start", type=date.fromisoformat, help="início do teste final inédito")
     parser.add_argument("--fresh-after", type=date.fromisoformat, help="última data consultada")
     args = parser.parse_args()
@@ -373,6 +384,7 @@ def main() -> None:
         result = replay(args.csv, provenance_label(args.source), details=args.details,
                         compare_targets=args.compare_targets, compare_expiry=args.compare_expiry,
                         compare_slow_entry=args.compare_slow_entry, compare_histogram=args.compare_histogram,
+                        compare_alignment=args.compare_alignment,
                         holdout_start=args.holdout_start, fresh_after=args.fresh_after,
                         selection_path=args.report.with_suffix(".selection.json") if args.holdout_start else None)
         write_json(args.report, result)

@@ -17,7 +17,8 @@ from .replay import AuditAgent
 from .research import bootstrap_mean_interval, period
 from .strategies.masuda import AGENTS, TICK
 from .strategies.win_tutorials import (
-    FILTERED_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS, REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS,
+    FILTERED_TUTORIAL_AGENTS, LAST_OPEN_SIGNAL_MINUTE, OPENING_TUTORIAL_AGENTS, OPEN_RANGE_MINUTES,
+    PATTERN_TUTORIAL_AGENTS, REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS,
 )
 from .win_replay import (
     BASE, CONTEXT, CONTEXT_MINUTES, RANGE_EFFICIENCY, STRESS, TREND_EFFICIENCY, WINDOW, DAILY_LOSS,
@@ -100,14 +101,14 @@ def evaluate(
     simulation: MonteCarloConfig, report_path: Path, *, details: bool = False, contextual: bool = False,
     refined: bool = False, compare_timeframes: bool = False, tutorials: bool = False,
     filtered_tutorials: bool = False, pattern_tutorials: bool = False, reversal_tutorials: bool = False,
-    fresh_after: date | None = None,
+    opening_tutorials: bool = False, fresh_after: date | None = None,
 ) -> dict:
     selection_path = report_path.with_suffix(".selection.json")
     if report_path.suffix.lower() != ".json" or report_path.exists() or selection_path.exists():
         raise ValueError("escolha um novo caminho terminado em .json para registrar o teste")
     if not validation_start < holdout_start:
         raise ValueError("a validação deve vir antes da amostra final")
-    tutorials = tutorials or filtered_tutorials or pattern_tutorials or reversal_tutorials
+    tutorials = tutorials or filtered_tutorials or pattern_tutorials or reversal_tutorials or opening_tutorials
     if tutorials and (contextual or refined or compare_timeframes):
         raise ValueError("as duas aulas M2/M5 usam periodicidades e filtros próprios")
     if fresh_after is not None:
@@ -132,9 +133,11 @@ def evaluate(
         agents = (*agents, *PATTERN_TUTORIAL_AGENTS)
     if reversal_tutorials:
         agents = (*agents, *REVERSAL_TUTORIAL_AGENTS)
+    if opening_tutorials:
+        agents = (*agents, *OPENING_TUTORIAL_AGENTS)
     setup = {"contextual": contextual, "refined": refined, "tutorials": tutorials,
              "filtered_tutorials": filtered_tutorials, "pattern_tutorials": pattern_tutorials,
-             "reversal_tutorials": reversal_tutorials}
+             "reversal_tutorials": reversal_tutorials, "opening_tutorials": opening_tutorials}
     comparisons, paths = {}, []
     candidates = {}
     for frame in frames:
@@ -192,6 +195,9 @@ def evaluate(
         frozen["experiment"] += "_inside_123"
     if reversal_tutorials:
         frozen["experiment"] += "_harami_stars"
+    if opening_tutorials:
+        frozen["experiment"] += "_opening_range"
+        frozen["opening_range"] = {"minutes": OPEN_RANGE_MINUTES, "last_signal_minute": LAST_OPEN_SIGNAL_MINUTE}
     if fresh_after is not None:
         frozen["holdout_unseen_after"] = fresh_after
     if compare_timeframes:
@@ -238,7 +244,7 @@ def main() -> None:
     parser.add_argument("--holdout-start", type=date.fromisoformat, required=True)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--rules", choices=("playlist", "contextual", "original", "aulas-m2-m5", "aulas-filtradas",
-                                            "aulas-formacoes", "aulas-reversao"),
+                                            "aulas-formacoes", "aulas-reversao", "abertura"),
                         default="contextual")
     parser.add_argument("--fresh-after", type=date.fromisoformat, help="última data já consultada no projeto")
     parser.add_argument("--compare-timeframes", action="store_true", help="testa sinais M1, M2 e M5 nos mesmos pregões")
@@ -262,7 +268,8 @@ def main() -> None:
                           compare_timeframes=args.compare_timeframes, tutorials=args.rules == "aulas-m2-m5",
                           filtered_tutorials=args.rules == "aulas-filtradas",
                           pattern_tutorials=args.rules == "aulas-formacoes",
-                          reversal_tutorials=args.rules == "aulas-reversao", fresh_after=args.fresh_after)
+                          reversal_tutorials=args.rules == "aulas-reversao",
+                          opening_tutorials=args.rules == "abertura", fresh_after=args.fresh_after)
         print(json.dumps({"selected": report["selected_before_holdout"], "status": report["status"],
                           "report": str(args.report)}, ensure_ascii=False))
     except (csv.Error, ValueError, OSError) as error:

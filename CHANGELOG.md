@@ -2,6 +2,8 @@
 
 ## Pesquisa atual
 
+- Consultados 28 trechos nas posições 91 a 123. Implementados o rompimento de abertura em M2/M5 e a comparação de alinhamento 21/42/72 no Renko 6R. Registradas as fontes consultadas para pregões inéditos e o diagnóstico de abertura.
+
 - `65281e5` registra 29 aulas consultadas, testa harami M2 e estrela M5 no histórico revisitado, e compara filtro de histograma no Renko 6R com testes sintéticos.
 - A auditoria descreve a cobertura existente e mapeia os 20 papéis da mesa. O catálogo agora conserva durações e disponibilidade de legendas quando verificadas.
 - Os relatórios passam a registrar expectância, sequência de perdas, Sharpe, Sortino, Calmar e elegibilidade da amostra final. A demonstração `backtest` foi preservada.
