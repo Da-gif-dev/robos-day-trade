@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from statistics import fmean
+from statistics import fmean, stdev
 from typing import Sequence
 
 from .agents import ExecutionAgent, Friction, Guardrails, RiskAgent, SignalAgent, StrategySpec
@@ -73,6 +73,44 @@ class AuditAgent:
             exposure_pct=100 * self.exposed_bars / max(1, self.bars),
             commissions=sum(trade.entry.fee + trade.exit.fee for trade in self.trades),
         )
+
+    def performance(self) -> dict:
+        """Métricas descritivas do lote, com taxa de referência diária zero."""
+        longest = streak = 0
+        for trade in self.trades:
+            streak = streak + 1 if trade.net_pnl < 0 else 0
+            longest = max(longest, streak)
+
+        returns: list[float] = []
+        previous = self.initial_cash
+        for day in self.sessions:
+            if previous <= 0:
+                returns.clear()
+                break
+            returns.append(day.net_pnl / previous)
+            previous = day.end_equity
+
+        sharpe = sortino = calmar = None
+        sessions_per_year = 252
+        if len(returns) >= 2:
+            mean = fmean(returns)
+            volatility = stdev(returns)
+            downside = math.sqrt(fmean(min(r, 0) ** 2 for r in returns))
+            annual_scale = math.sqrt(sessions_per_year)
+            sharpe = mean * annual_scale / volatility if volatility else None
+            sortino = mean * annual_scale / downside if downside else None
+            if len(returns) >= 60 and previous > 0 and self.drawdown > 0:
+                annual_return = math.expm1(math.log(previous / self.initial_cash) * sessions_per_year / len(returns))
+                calmar = annual_return / self.drawdown
+        return {
+            "expectancy_per_trade": fmean(trade.net_pnl for trade in self.trades) if self.trades else None,
+            "max_consecutive_losses": longest,
+            "sharpe_annualized": sharpe,
+            "sortino_annualized": sortino,
+            "calmar_annualized": calmar,
+            "return_sessions": len(returns),
+            "sessions_per_year": sessions_per_year,
+        }
 
 
 @dataclass(frozen=True, slots=True)

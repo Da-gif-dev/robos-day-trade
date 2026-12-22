@@ -4,6 +4,8 @@ O laboratório calibra sinais de tendência, rompimento e reversão. O agente Mo
 
 O laboratório de WIN inclui dez [agentes inspirados nas aulas da Wall Street Invest](docs/WALL_STREET_INVEST.md) e um [replay Renko 6R por negócios](docs/RENKO_WIN.md), com regras, fontes, resultados e um roteiro de conferência no Profit.
 
+O [diagnóstico do projeto](docs/PROJECT_AUDIT.md) vincula dados, segurança e o [roadmap priorizado](docs/ROADMAP.md). Acompanhe a [fila da playlist](docs/GUIA_REVISAO_PLAYLIST_WIN.md), o [catálogo experimental](docs/STRATEGY_CATALOG.md) e os [resultados recentes](docs/BACKTEST_RESULTS.md).
+
 Base profissional e segura para pesquisar estratégias, executar backtests e operar em ambiente simulado. O projeto **não envia ordens reais** nesta versão.
 
 ## O que já funciona

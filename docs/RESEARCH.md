@@ -36,6 +36,12 @@ O CSV deve conter `timestamp,open,high,low,close,volume`. O timestamp marca a ab
 
 Os 4.096 cenários padrão rodam em lotes de 256. A semente `--mc-seed` e o índice do cenário tornam a classificação reproduzível com um ou vários processos. Os cenários reamostram P&L diário já calculado pelo replay e preservam trechos consecutivos. A frequência de perda é a fração das reamostragens e o drawdown simulado usa fechamentos diários. Os cenários compartilham a mesma amostra de validação. Guarde o relatório original e use um novo lote cronológico se mudar regras após ver o teste final. [Pesquisa sobre sobreajuste em backtests](https://escholarship.org/content/qt4hn4t174/qt4hn4t174.pdf) e [pesquisa sobre bootstrap para séries dependentes](https://users.ssc.wisc.edu/~behansen/718/Politis%20Romano.pdf).
 
+### Elegibilidade e métricas adicionais
+
+Nos replays em candles do WIN, a aprovação exige `--fresh-after` e início da amostra final posterior ao último pregão consultado, incluindo 28/11/2025. A declaração e o bloqueio de datas conhecidas protegem a seleção. A origem dos dados e a efetiva novidade do lote precisam ser auditoradas junto com a declaração. Um lote reutilizado ou sem declaração permanece em pesquisa.
+
+O bloco `performance` calcula expectância líquida por operação encerrada, sequência máxima de operações com perda e retornos diários sobre o saldo anterior. Sharpe usa desvio-padrão amostral, Sortino usa desvio quadrático abaixo de zero, ambos com referência diária zero e escala de 252 sessões. Calmar divide o rendimento geométrico anualizado pelo drawdown registrado e requer pelo menos 60 sessões. Divisões sem denominador válido retornam nulo. Essas métricas descrevem a amostra. Purga, embargo, DSR e PBO exigem um desenho de pesquisa com matriz de datas, rótulos e tentativas registrado antes de estimar resultados. [Resultados](BACKTEST_RESULTS.md) · [PBO](https://ssrn.com/abstract=2326253).
+
 ## Resultado com Monte Carlo
 
 A rodada com semente 42 para os dados e 991 para o Monte Carlo comparou as 27 candidatas em 4.096 cenários com quatro processos. A candidata escolhida na validação foi rompimento de 16 candles com stop de 0,30%. Seu percentil 5 na pontuação ajustada a risco foi +1,09 para a validação reamostrada, acima da posição em caixa.

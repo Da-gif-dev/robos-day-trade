@@ -10,7 +10,8 @@ from daytrade_bot.strategies.win_tutorials import (
     FILTERED_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS, REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS,
     TutorialFeatures, weighted_average,
 )
-from daytrade_bot.win_research import LAST_REUSED_WIN, require_unseen_holdout
+from daytrade_bot.replay import AuditAgent, SessionAudit
+from daytrade_bot.win_research import LAST_REUSED_WIN, holdout_eligibility, require_unseen_holdout
 from daytrade_bot.win_replay import BASE, STRESS, WINDOW, PreparedDay, Prices, context_allows, regime_at, run, ticks
 
 
@@ -146,6 +147,31 @@ class WinReplayTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             require_unseen_holdout(LAST_REUSED_WIN, LAST_REUSED_WIN - timedelta(days=1))
         require_unseen_holdout(LAST_REUSED_WIN + timedelta(days=1), LAST_REUSED_WIN)
+
+    def test_win_progression_requires_provenance_and_explicit_freshness(self):
+        new = LAST_REUSED_WIN + timedelta(days=1)
+        self.assertEqual(holdout_eligibility(LAST_REUSED_WIN, None, {}), "previously_seen")
+        self.assertEqual(holdout_eligibility(new, None, {}), "freshness_undeclared")
+        self.assertEqual(holdout_eligibility(new, LAST_REUSED_WIN, {"holdout_reuse": "arquivo antigo"}),
+                         "previously_seen")
+        self.assertEqual(holdout_eligibility(new, LAST_REUSED_WIN, {}), "declared_unseen")
+
+    def test_performance_reports_null_when_variability_or_sample_is_missing(self):
+        audit = AuditAgent(100)
+        self.assertIsNone(audit.performance()["expectancy_per_trade"])
+        day = self.start.date()
+        audit.sessions = [SessionAudit(day, 0, 100, False),
+                          SessionAudit(day + timedelta(days=1), 0, 100, False)]
+        self.assertIsNone(audit.performance()["sharpe_annualized"])
+        self.assertIsNone(audit.performance()["sortino_annualized"])
+        audit.sessions = [SessionAudit(day, 10, 110, False),
+                          SessionAudit(day + timedelta(days=1), -5.5, 104.5, False)]
+        audit.mark(110)
+        audit.mark(104.5)
+        stats = audit.performance()
+        self.assertGreater(stats["sharpe_annualized"], 0)
+        self.assertGreater(stats["sortino_annualized"], 0)
+        self.assertIsNone(stats["calmar_annualized"])
 
     def test_inside_bar_uses_inner_trigger_and_outer_stop_after_close(self):
         inside, _ = PATTERN_TUTORIAL_AGENTS

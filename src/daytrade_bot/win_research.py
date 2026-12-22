@@ -48,6 +48,7 @@ def summary(audit: AuditAgent, *, details: bool = False) -> dict:
         years[day.day.year] = years.get(day.day.year, 0) + day.net_pnl
     report = {
         **asdict(audit.metrics()), "rejections": audit.rejections,
+        "performance": audit.performance(),
         "long_trades": sum(trade.entry.side.value == "buy" for trade in audit.trades),
         "short_trades": sum(trade.entry.side.value == "sell" for trade in audit.trades),
         "daily_loss_limit_sessions": sum(day.halted for day in audit.sessions),
@@ -86,6 +87,12 @@ def candidate_key(key: str, frame: int | None) -> str:
 def require_unseen_holdout(holdout_start: date, fresh_after: date) -> None:
     if holdout_start <= max(fresh_after, LAST_REUSED_WIN):
         raise ValueError("o período final deve começar depois de todo o histórico WIN já consultado")
+
+
+def holdout_eligibility(holdout_start: date, fresh_after: date | None, provenance: dict) -> str:
+    if provenance.get("holdout_reuse") or holdout_start <= max(LAST_REUSED_WIN, fresh_after or LAST_REUSED_WIN):
+        return "previously_seen"
+    return "declared_unseen" if fresh_after is not None else "freshness_undeclared"
 
 
 def evaluate(
@@ -164,6 +171,7 @@ def evaluate(
                    "daily_loss_brl": DAILY_LOSS, "notional_brl": MAX_NOTIONAL, "equity_floor_brl": EQUITY_FLOOR,
                    "max_chase_ticks": MAX_CHASE_TICKS},
         "costs": {profile: asdict(costs) for profile, costs in PROFILES.items()},
+        "holdout_eligibility": holdout_eligibility(holdout_start, fresh_after, provenance),
         "simulation": asdict(simulation), "validation_ranking": [asdict(row) for row in ranking],
         "comparisons": comparisons, "selected_before_holdout": selected,
     }
@@ -212,9 +220,7 @@ def evaluate(
             all(m["net_pnl"] > 0 and m["trades"] >= MIN_TRADES
                 for m in outcomes[candidate_key(agent, other)].values()) for other in neighbors
         )
-    passed = bool(checks) and all(checks.values()) and not provenance.get("holdout_reuse")
-    if filtered_tutorials or pattern_tutorials or reversal_tutorials:
-        passed = passed and fresh_after is not None
+    passed = bool(checks) and all(checks.values()) and frozen["holdout_eligibility"] == "declared_unseen"
     result = {**frozen, "holdout_is_diagnostic_for_unselected": True, "holdout": outcomes,
               "selected_strategy_gates": checks, "parameters_sensitivity_tested": False,
               "timeframe_sensitivity_tested": compare_timeframes,

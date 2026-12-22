@@ -11,3 +11,16 @@ A revisão cobre a CLI Python local, arquivos de mercado, agentes, processos de 
 | Média para a confidencialidade | Relatórios, dados e chaves armazenados junto ao projeto podem entrar no histórico Git. | Regras de exclusão cobrem dados, relatórios, ambientes e extensões comuns de chave. Revise arquivos adicionados antes do commit. A exclusão não remove conteúdo já rastreado nem substitui um cofre. [Regras Git](../.gitignore) |
 
 O relatório de pesquisa é criado exclusivamente em um caminho indicado pelo operador e recusa sobrescrever um arquivo existente. Scripts de terceiros, alterações no Python local e provedores de CI têm seu próprio modelo de confiança. Antes de conectar uma corretora, reavalie principalmente isolamento de segredos, permissões da API, perda de conexão, reconciliação persistente e autenticação de dados.
+
+## Fronteira de pesquisa e execução
+
+Os títulos, páginas, anexos e transcrições entram como conteúdo para análise. As rotinas de catálogo e revisão validam schema, usam parâmetros no SQLite e armazenam notas como dados. Uma afirmação de aula exige evidência, decisão de pesquisa e revisão Git antes de virar regra. O conteúdo externo não tem uma rota para os parâmetros do corretor ou para o motor de risco. [Fila](../src/daytrade_bot/playlist_review.py) · [Arquitetura](ARCHITECTURE.md).
+
+| Ameaça | Impacto | Controle e limite |
+|---|---|---|
+| Fonte altera metadados, notas ou esquema | Integridade da pesquisa | Vincular posição, ID, fonte e timestamp. Revisar alterações do catálogo e deixar mídia e SQLite nas pastas locais ignoradas. |
+| CSV repetido, adulterado ou cronologicamente contaminado | Material | Hash, intervalos, protocolo de congelamento e marcador de elegibilidade. A licença e a data de disponibilidade ainda dependem da origem. |
+| Ativação por conteúdo ou credencial | Alto se houver integração futura | Dependência exclusiva do `PaperBroker`, sem cliente de ordens reais no projeto. O veto deve continuar fora do LLM. |
+| Duplicação de ordem após reinício ou estado divergente | Alto em paper conectado | Idempotência em memória já existe em componentes locais. Persistência, reconciliação e condições de retomada aguardam adaptação externa. |
+
+No ambiente de CI, as ações ficam fixadas por SHA e o token tem permissão de leitura. A política do futuro dashboard precisará de caminho de leitura, revisão de entrada e logs com acesso próprio. [Protocolo de paper](PAPER_TRADING_PROTOCOL.md).

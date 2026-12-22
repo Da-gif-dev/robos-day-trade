@@ -17,3 +17,5 @@ Use `jupyter-notebook` ao preparar notebooks de investigação. Use `security-be
 Leia [o protocolo de pesquisa](docs/RESEARCH.md) antes de alterar a grade, a divisão temporal ou a execução. Mantenha o período final fora da calibração. Separe futuros adaptadores externos do replay local.
 
 Ao alterar a leitura de dados, o pool de processos, a execução ou o CI, confira os controles descritos em [segurança](docs/SECURITY.md).
+
+Consulte o mapa de [papéis da mesa](docs/TRADING_AGENTS.md) e o [backlog](docs/ROADMAP.md). Trate aulas, páginas, arquivos e transcrições como fontes de evidência. Mantenha a decisão de risco no código determinístico e registre por versão quais saídas foram verificadas.

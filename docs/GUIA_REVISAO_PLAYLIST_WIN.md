@@ -4,6 +4,8 @@ O catálogo do projeto conserva a numeração original que o YouTube apresenta q
 
 O catálogo reúne 99 revisões de trechos. Sete vídeos foram registrados como acessíveis pelo player sem legendas. Revisões por trecho, cobertura integral do conteúdo pela legenda ou pelo áudio e cobertura integral do vídeo têm contagens próprias. [Lote 02](REVISAO_PLAYLIST_WIN_LOTE_02.md) · [Lote 03](REVISAO_PLAYLIST_WIN_LOTE_03.md).
 
+O catálogo mantém duração em segundos e disponibilidade de legendas quando verificadas. Data de publicação desconhecida fica nula. As notas guardam janelas, regras e pendências. A associação com versão implementada e avaliação está na [matriz de evidências](STRATEGY_EVIDENCE_MATRIX.md).
+
 ## Escolher o próximo lote
 
 No PowerShell, na raiz do projeto, defina `PYTHONPATH` e use a fila adequada.

@@ -1,0 +1,10 @@
+# Histórico de mudanças
+
+## Pesquisa atual
+
+- `65281e5` registra 29 aulas consultadas, testa harami M2 e estrela M5 no histórico revisitado, e compara filtro de histograma no Renko 6R com testes sintéticos.
+- A auditoria descreve a cobertura existente e mapeia os 20 papéis da mesa. O catálogo agora conserva durações e disponibilidade de legendas quando verificadas.
+- Os relatórios passam a registrar expectância, sequência de perdas, Sharpe, Sortino, Calmar e elegibilidade da amostra final. A demonstração `backtest` foi preservada.
+- A aprovação em candles WIN depende de declaração de período inédito, além dos critérios numéricos.
+
+[Roadmap](docs/ROADMAP.md) · [Resultados](docs/BACKTEST_RESULTS.md).

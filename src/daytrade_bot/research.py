@@ -68,6 +68,7 @@ class EvaluationAgent:
     def _describe(audit: AuditAgent, details: bool) -> dict:
         result = {
             "metrics": asdict(audit.metrics()),
+            "performance": audit.performance(),
             "mean_session_pnl_95pct": bootstrap_mean_interval([day.net_pnl for day in audit.sessions]),
             "rejections": audit.rejections,
             "sessions": [asdict(day) for day in audit.sessions],

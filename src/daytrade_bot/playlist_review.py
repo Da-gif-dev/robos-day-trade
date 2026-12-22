@@ -33,6 +33,9 @@ class Item:
     title: str | None
     initial: str
     reference: str | None = None
+    duration_seconds: int | None = None
+    published_at: str | None = None
+    captions: bool | None = None
 
     @property
     def key(self) -> str:
@@ -63,6 +66,12 @@ def load_catalog(path: Path) -> list[Item]:
     for expected, item in enumerate(items, start=1):
         if item.position != expected or item.initial not in INITIAL_STATES:
             raise ValueError(f"posição ou estado inválido no item {expected}")
+        if item.duration_seconds is not None and (
+            type(item.duration_seconds) is not int or item.duration_seconds <= 0
+        ):
+            raise ValueError(f"duração inválida no item {expected}")
+        if item.captions is not None and type(item.captions) is not bool:
+            raise ValueError(f"disponibilidade de legenda inválida no item {expected}")
         if item.video_id is None:
             if item.title is not None or item.initial != "sem_link":
                 raise ValueError(f"posição sem identificação inválida em {expected}")
@@ -144,7 +153,7 @@ def find_media(directory: Path) -> dict[str, list[str]]:
 def describe(item: Item, segments: list[Segment], files: list[str]) -> dict:
     if files:
         route = "arquivo"
-    elif item.initial == "sem_legenda":
+    elif item.initial == "sem_legenda" or item.captions is False:
         route = "player"
     else:
         route = "youtube" if item.url else "acesso"
