@@ -42,3 +42,7 @@ A rodada comparou o retorno ao centro do Keltner em 574 pregões de desenvolvime
 ## Seleção de estratégias por regime da abertura
 
 O replay comparou três políticas aprendidas, seis regras fixas e caixa. O recorte conhecido de 419 pregões produziu −R$ 464 sob estresse para a política de média por regime e −R$ 476 para a conservadora. Caixa já havia sido selecionado na validação de 2023. [Método e resultados](WIN_POLITICA_ABERTURA.md).
+
+## Seletor por janelas recentes
+
+A janela de 120 pregões ganhou R$ 66 líquidos com custos base e perdeu R$ 349 com custos sob estresse no diagnóstico de 419 pregões já consultados. A janela de 240 perdeu R$ 64 sob estresse em apenas cinco operações. Ambas falharam primeiro na validação cronológica de 2023, que selecionou caixa. [Método e resultados](WIN_POLITICA_ABERTURA.md#janelas-móveis-de-120-e-240-pregões).

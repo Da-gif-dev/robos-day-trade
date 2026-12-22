@@ -45,6 +45,7 @@ class TradePrint:
     timestamp: datetime
     symbol: str
     price: int
+    quantity: int = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,7 +94,7 @@ def read_prints(path: Path, hashes: list[str]) -> Iterator[TradePrint]:
                 raise ValueError(f"preço ou quantidade fora da faixa na linha {number}")
             local = stamp.astimezone(WINDOW.tz)
             if WINDOW.start <= local.time() < WINDOW.end:
-                yield TradePrint(local, symbol, ticks(raw_price))
+                yield TradePrint(local, symbol, ticks(raw_price), size_contracts)
         if number < 2:
             raise ValueError("CSV de negócios sem registros")
     fingerprint = digest.hexdigest()

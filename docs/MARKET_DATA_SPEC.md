@@ -12,3 +12,14 @@ O contrato futuro negociável tem código WIN com vencimento. Cada ponto vale R$
 A janela do replay em candles é 09h–17h no horário de Brasília. Ela é uma janela de pesquisa e deve ser conferida em datas especiais. Para histórico longo, normalizar datas no fuso `America/Sao_Paulo` antes de aplicar o offset fixo de cada lote. Registrar cada exclusão, calendário, ajuste, política de rolagem, parâmetros de custo e contrato negociado. Séries contínuas ajustadas servem para análise. Preço executável deve vir do vencimento individual.
 
 Dados brutos ficam em `data/`. Registre data de aquisição, fornecedor, licença, hash, schema e contrato. A grade de taxas, a margem e a tributação dependem do contexto operacional e estão fora dos perfis de custo desta simulação. [Proveniência e limites](SECURITY.md) · [Integrações](BROKER_INTEGRATIONS.md).
+
+## Verificar os 60 pregões reservados
+
+O validador espera WING26 de 02/01 a 13/02 e WINJ26 de 19/02 a 31/03 de 2026 nas sessões regulares do recorte. A janela de 09h–17h precisa ter ao menos um negócio por minuto. A abertura e o fechamento de cada minuto seguem a ordem original dos negócios e o volume soma as quantidades em contratos. O JSON registra datas, contagens e hashes. [Calendário e contratos](WIN_FONTES_INEDITAS.md#janela-de-60-pregões-para-aquisição).
+
+```powershell
+$env:PYTHONPATH = 'src'
+python -m daytrade_bot.win_intake --csv data/wing26-trades.csv --csv data/winj26-trades.csv --source 'Fornecedor e licença de pesquisa' --m1 data/win-2026q1-m1.csv > reports/win-verificacao-60.json
+```
+
+Passe os arquivos em ordem. Divida os arquivos maiores que 256 MiB em partes cronológicas com cabeçalho. O M1 alimenta os replays de 2 e 5 minutos. Os arquivos de negócios alimentam o Renko 6R. A presença de todos os minutos comprova cobertura da grade, enquanto a completude dos negócios e a licença dependem da proveniência. Os blocos anteriores de desenvolvimento e validação continuam necessários.

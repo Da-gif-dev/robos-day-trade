@@ -44,3 +44,10 @@ A janela segue em 02/01 a 31/03/2026. Nesta rodada, **zero dos 60 pregões foram
 ## Verificações do lote 07
 
 O boletim da B3 de 26/01/2026 permite conferir WING26 e WINJ26 e estatísticas diárias agregadas. Essa granularidade é insuficiente para executar M2, M5 ou Renko 6R. Os arquivos intradiários comerciais permanecem como fonte potencial. A nova rodada de política usou o BTG-ATS-A26 já disponível até 28/11/2025 e manteve o teste dos 60 pregões em aberto. [Boletim da B3](https://arquivos.b3.com.br/bdi/download/bdi/2026-01-26/BDI_03-4_20260126.pdf#page=55) · [Política da abertura](WIN_POLITICA_ABERTURA.md).
+
+## Verificações do lote 08
+
+- A Interactive Brokers lista o WIN como futuro da B3. A documentação da TWS descreve histórico de contratos vencidos e o limite de até 1.000 negócios solicitados por chamada. A cobertura efetiva dos dois vencimentos, a seleção dos negócios pelo fornecedor e a permissão de uso dependem de uma conta com acesso. Os arquivos do recorte ainda não foram obtidos. [Contrato no catálogo da IBKR](https://www.interactivebrokers.com/en/trading/margin-futures-fops.php?ex=ca&hm=us&pm=0&rgt=0&rsk=1&rst=080104010801) · [Limitações históricas](https://www.interactivebrokers.com/docs/tws-api/doc/md/market-data-limitations) · [Limite da requisição](https://ibkrcampus.com/docs/tws-api/protobuf/historical-ticks-request).
+- A consulta ao Databento encontrou a B3 no catálogo de referência de instrumentos. A página de dados da Barchart e o catálogo da dxFeed nesta busca descrevem ações da B3. Essas referências não confirmam os negócios necessários de WING26 e WINJ26. [Databento](https://databento.com/security-master) · [Barchart](https://www.barchart.com/solutions/data-releases/b3-equities-delayed-data) · [dxFeed](https://dxfeed.com/market-data/equities-etfs/).
+
+O comando `win_intake` verifica os 60 dias e gera M1 da mesma fonte de negócios usada no Renko. A execução técnica passou com 60 sessões sintéticas, 28.800 candles M1 e os replays M2, M5 e Renko 6R. O número de sessões com preços reais autorizados permanece zero. [Formato e comando](MARKET_DATA_SPEC.md#verificar-os-60-pregões-reservados).

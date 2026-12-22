@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import asdict
 from datetime import date
 from math import sqrt
@@ -25,6 +25,10 @@ ARMS = tuple(agent.key for agent in (*TUTORIAL_AGENTS, *OPENING_TUTORIAL_AGENTS,
 REGIMES = ("alta", "baixa", "lateral")
 CASH = "caixa"
 MIN_CONTEXT_DAYS = 30
+RECENT_WINDOWS = (120, 240)
+MIN_RECENT_CONTEXT_DAYS = 20
+REWARD_PENALTY = 1
+RewardRow = tuple[str, dict[str, float]]
 
 
 def opening_regime(day: PreparedDay) -> str:
@@ -34,9 +38,10 @@ def opening_regime(day: PreparedDay) -> str:
     return "alta" if direction > 0 else "baixa"
 
 
-def score_actions(rewards: dict[str, list[float]], penalty: int) -> dict[str, float]:
+def score_actions(rewards: dict[str, list[float]], penalty: int, *,
+                  minimum: int = MIN_CONTEXT_DAYS) -> dict[str, float]:
     return {key: fmean(values) - penalty * stdev(values) / sqrt(len(values))
-            for key, values in rewards.items() if len(values) >= MIN_CONTEXT_DAYS}
+            for key, values in rewards.items() if len(values) >= minimum}
 
 
 def best_action(scores: dict[str, float]) -> str:
@@ -44,13 +49,20 @@ def best_action(scores: dict[str, float]) -> str:
     return best if scores.get(best, 0.0) > 0.0 else CASH
 
 
-def fit_policy(days: Sequence[PreparedDay]) -> tuple[dict, dict]:
+def reward_row(day: PreparedDay) -> RewardRow:
+    rewards = {}
+    for key in ARMS:
+        audit = run_schedule((day,), (key,), PROFILES["stress"], contextual=True, earliest_signal=CONTEXT_MINUTES)
+        rewards[key] = audit.sessions[0].net_pnl
+    return opening_regime(day), rewards
+
+
+def fit_policy(days: Sequence[PreparedDay], *, history: Sequence[RewardRow] | None = None) -> tuple[dict, dict]:
     rewards = {regime: {key: [] for key in ARMS} for regime in REGIMES}
-    for day in days:
-        sample = rewards[opening_regime(day)]
-        for key in ARMS:
-            audit = run_schedule((day,), (key,), PROFILES["stress"], contextual=True, earliest_signal=CONTEXT_MINUTES)
-            sample[key].append(audit.sessions[0].net_pnl)
+    rows = history if history is not None else (reward_row(day) for day in days)
+    for regime, outcomes in rows:
+        for key, pnl in outcomes.items():
+            rewards[regime][key].append(pnl)
     global_scores = score_actions({key: [v for name in REGIMES for v in rewards[name][key]] for key in ARMS}, 0)
     mean = {name: score_actions(rewards[name], 0) for name in REGIMES}
     conservative = {name: score_actions(rewards[name], 1) for name in REGIMES}
@@ -67,11 +79,28 @@ def fit_policy(days: Sequence[PreparedDay]) -> tuple[dict, dict]:
     return policies, evidence
 
 
-def simulate(days: Sequence[PreparedDay], policies: dict[str, dict[str, str]]) -> dict:
+def rolling_choices(history: Sequence[RewardRow], observations: Sequence[RewardRow],
+                    windows: Sequence[int] = RECENT_WINDOWS) -> dict[str, list[str]]:
+    """Atualiza as recompensas de cada sessão somente depois de escolher sua ação."""
+    memory = {width: deque(history[-width:], maxlen=width) for width in windows}
+    actions = {f"recente_{width}": [] for width in windows}
+    for current in observations:
+        regime, _ = current
+        for width, past in memory.items():
+            rewards = {key: [pnl[key] for observed, pnl in past if observed == regime] for key in ARMS}
+            action = best_action(score_actions(rewards, REWARD_PENALTY, minimum=MIN_RECENT_CONTEXT_DAYS))
+            actions[f"recente_{width}"].append(action)
+            past.append(current)
+    return actions
+
+
+def simulate(days: Sequence[PreparedDay], policies: dict[str, dict[str, str]], *,
+             adaptive_choices: dict[str, list[str]] | None = None) -> dict:
     regimes = [opening_regime(day) for day in days]
+    planned = {name: [rules[regime] for regime in regimes] for name, rules in policies.items()}
+    planned.update(adaptive_choices or {})
     results = {}
-    for name, rules in policies.items():
-        actions = [rules[regime] for regime in regimes]
+    for name, actions in planned.items():
         choices = [None if action == CASH else action for action in actions]
         audits = {profile: run_schedule(days, choices, cost, contextual=True, earliest_signal=CONTEXT_MINUTES)
                   for profile, cost in PROFILES.items()}
@@ -88,7 +117,7 @@ def simulate(days: Sequence[PreparedDay], policies: dict[str, dict[str, str]]) -
 
 def evaluate_policy(
     sessions: Sequence[Session], provenance: dict, validation_start: date, holdout_start: date,
-    report_path: Path, *, fresh_after: date | None = None,
+    report_path: Path, *, fresh_after: date | None = None, adaptive: bool = False,
 ) -> dict:
     selection_path = report_path.with_suffix(".selection.json")
     if report_path.suffix.lower() != ".json" or report_path.exists() or selection_path.exists():
@@ -106,11 +135,18 @@ def evaluate_policy(
         raise ValueError(f"cada período precisa de ao menos {MIN_SESSIONS} sessões completas")
 
     prep = {"opening_tutorials": True, "keltner_tutorials": True}
-    learned, training = fit_policy(prepare(development, **prep))
+    development_days = prepare(development, **prep)
+    history = [reward_row(day) for day in development_days] if adaptive else []
+    learned, training = fit_policy(development_days, history=history if adaptive else None)
+    del development_days
     references = {name: dict.fromkeys(REGIMES, name) for name in (CASH, *ARMS)}
     policies = {**learned, **references}
-    validation_results = simulate(prepare(validation, **prep), policies)
-    checks = {name: gates(validation_results[name]["profiles"]) for name in learned}
+    validation_days = prepare(validation, **prep)
+    validation_rewards = [reward_row(day) for day in validation_days] if adaptive else []
+    adaptive_validation = rolling_choices(history, validation_rewards) if adaptive else {}
+    validation_results = simulate(validation_days, policies, adaptive_choices=adaptive_validation)
+    del validation_days
+    checks = {name: gates(validation_results[name]["profiles"]) for name in (*learned, *adaptive_validation)}
     validated = [name for name, flags in checks.items() if all(flags.values())]
     selected = max(validated, key=lambda name: validation_results[name]["profiles"]["stress"]["net_pnl"], default=CASH)
     frozen = {
@@ -123,8 +159,17 @@ def evaluate_policy(
         "validation_gates": checks, "selected_before_holdout": selected,
         "holdout_eligibility": holdout_eligibility(holdout_start, fresh_after, provenance),
     }
+    if adaptive:
+        frozen["experiment"] = "win_rolling_context_policy_v2"
+        frozen["rolling_configuration"] = {
+            "windows": list(RECENT_WINDOWS), "minimum_context_days": MIN_RECENT_CONTEXT_DAYS,
+            "standard_error_penalty": REWARD_PENALTY, "feedback_available": "after_session_close",
+            "validation_action_counts": {name: dict(Counter(path)) for name, path in adaptive_validation.items()},
+        }
     write_json(selection_path, frozen)
-    holdout = simulate(prepare(final, **prep), policies)
+    final_days = prepare(final, **prep)
+    adaptive_final = rolling_choices(history + validation_rewards, [reward_row(day) for day in final_days]) if adaptive else {}
+    holdout = simulate(final_days, policies, adaptive_choices=adaptive_final)
     selected_gates = gates(holdout[selected]["profiles"]) if selected != CASH else {}
     passed = (bool(selected_gates) and all(selected_gates.values())
               and frozen["holdout_eligibility"] == "declared_unseen")
@@ -143,12 +188,13 @@ def main() -> None:
     parser.add_argument("--validation-start", type=date.fromisoformat, required=True)
     parser.add_argument("--holdout-start", type=date.fromisoformat, required=True)
     parser.add_argument("--fresh-after", type=date.fromisoformat)
+    parser.add_argument("--adaptive", action="store_true", help="compara também as janelas móveis de 120 e 240 pregões")
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
     try:
         sessions, provenance = load_inputs(args.csv, args.source, args.price_basis)
         result = evaluate_policy(sessions, provenance, args.validation_start, args.holdout_start, args.report,
-                                 fresh_after=args.fresh_after)
+                                 fresh_after=args.fresh_after, adaptive=args.adaptive)
         print(json.dumps({key: result[key] for key in ("selected_before_holdout", "holdout_eligibility", "status")}))
     except (OSError, ValueError, csv.Error) as error:
         parser.exit(2, f"erro: {error}\n")

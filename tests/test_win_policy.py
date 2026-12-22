@@ -8,7 +8,7 @@ from unittest.mock import patch
 from daytrade_bot.domain import Candle
 from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import Signal
-from daytrade_bot.win_policy import ARMS, CASH, evaluate_policy, fit_policy, opening_regime
+from daytrade_bot.win_policy import ARMS, CASH, evaluate_policy, fit_policy, opening_regime, rolling_choices
 from daytrade_bot.win_replay import BASE, CONTEXT_MINUTES, WINDOW, PreparedDay, Prices, run_schedule
 
 
@@ -49,6 +49,14 @@ class WinPolicyTest(unittest.TestCase):
         self.assertTrue(all(action == CASH for rule in choices.values() for action in rule.values()))
         self.assertEqual(training["sessions_by_regime"]["alta"], 1)
 
+    def test_rolling_choices_learn_only_after_session_and_evict_old_rewards(self):
+        def row(reward):
+            return "alta", {name: reward if name == ARMS[0] else -100 for name in ARMS}
+
+        with patch("daytrade_bot.win_policy.MIN_RECENT_CONTEXT_DAYS", 2):
+            paths = rolling_choices([row(-10), row(-10)], [row(100), row(100), row(-100)], windows=(2,))
+        self.assertEqual(paths["recente_2"], [CASH, CASH, ARMS[0]])
+
     def test_policy_is_frozen_before_preparing_final_block(self):
         days = [sample(self.first + timedelta(days=i), self.flat) for i in range(6)]
         lookup = {day.session.day: day for day in days}
@@ -65,10 +73,11 @@ class WinPolicyTest(unittest.TestCase):
                 "daytrade_bot.win_policy.prepare", side_effect=prepare,
             ):
                 report = evaluate_policy([day.session for day in days], {"holdout_reuse": "test"},
-                                         prior, final, path)
+                                         prior, final, path, adaptive=True)
             snapshot = json.loads(lock.read_text(encoding="utf8"))
             self.assertEqual(report["selected_before_holdout"], CASH)
             self.assertEqual(report["holdout_eligibility"], "previously_seen")
             self.assertEqual(report["status"], "research_only")
             self.assertEqual(report["holdout"][CASH]["profiles"]["stress"]["net_pnl"], 0)
             self.assertNotIn("holdout", snapshot)
+            self.assertEqual(snapshot["rolling_configuration"]["feedback_available"], "after_session_close")

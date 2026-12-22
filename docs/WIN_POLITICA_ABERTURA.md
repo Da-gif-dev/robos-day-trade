@@ -34,3 +34,18 @@ python -m daytrade_bot.win_policy --csv data/win-m1-desenvolvimento.csv --csv da
 ```
 
 As datas do comando correspondem ao recorte proposto, condicionado à cobertura dos três arquivos. Use pelo menos 60 sessões completas em cada bloco e audite a licença, o calendário e a data de corte. O arquivo complementar `.selection.json` registra as regras e a seleção antes de preparar o teste. [Especificação de dados](MARKET_DATA_SPEC.md).
+
+## Janelas móveis de 120 e 240 pregões
+
+O modo `--adaptive` usa o mesmo contexto de abertura, as mesmas seis ações e os mesmos custos de execução. São comparadas janelas de 120 e 240 sessões completas. A ação requer pelo menos 20 observações do regime na janela e pontuação líquida positiva após a penalidade de um erro-padrão amostral. A pontuação é recalculada com recompensas de replay disponíveis após o fechamento de cada dia. O mecanismo reutiliza o princípio de memória recente para ambientes não estacionários. [Garivier e Moulines](https://arxiv.org/abs/0805.3415).
+
+A regra, o tamanho da janela e a seleção ficam gravados antes de preparar o bloco final. Na simulação com atualização diária, as recompensas de uma sessão do bloco final só entram após seu fechamento e podem afetar sessões posteriores. Os retornos contrafactuais vêm dos seis replays sob estresse. As ordens simuladas da política usam uma ação por sessão e carregam saldo entre os dias do bloco.
+
+| Método | P&L base em 2023 | P&L estresse em 2023 | P&L base no diagnóstico | P&L estresse no diagnóstico | Operações estresse | Drawdown estresse | Fator de lucro estresse |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Caixa | R$ 0 | R$ 0 | R$ 0 | R$ 0 | 0 | 0% | — |
+| Média por regime congelada | −R$ 266 | −R$ 290 | −R$ 289 | −R$ 464 | 40 | 1,88% | 0,45 |
+| Janela de 120 sessões | −R$ 435 | −R$ 498 | +R$ 66 | −R$ 349 | 38 | 1,62% | 0,55 |
+| Janela de 240 sessões | −R$ 93 | −R$ 152 | −R$ 36 | −R$ 64 | 5 | 0,48% | 0,58 |
+
+No diagnóstico sob estresse, a janela de 120 teve 36,84% de acerto, payoff 0,95 e exposição de 0,27%. Seu intervalo empírico de P&L por sessão foi de −R$ 2,07 a +R$ 0,30. A janela de 240 teve 20% de acerto, payoff 2,33 e exposição de 0,02%. O recorte final de 419 pregões já havia sido consultado. Caixa venceu na validação de 230 pregões em 2023. Nenhuma política avançou.

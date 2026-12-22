@@ -2,6 +2,8 @@
 
 ## Pesquisa atual
 
+- Comparadas janelas adaptativas de 120 e 240 pregões. Adicionada a conferência dos 60 pregões reservados e a derivação de M1 a partir de negócios. Publicadas notas de 31 aulas entre as posições 231 e 276.
+
 - Comparado seletor offline por regime de abertura com seis regras fixas e caixa. A validação histórica selecionou caixa. Publicadas notas de 30 aulas entre as posições 196 e 230.
 
 - Adicionada triagem local em lote para legendas TXT, SRT e VTT. Processadas 26 transcrições e publicados trechos revisados entre as posições 166 e 195. Atualizadas as fontes de dados para o teste de 60 sessões.

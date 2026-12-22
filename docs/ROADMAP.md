@@ -3,7 +3,7 @@
 | Prioridade | Entrega | Critério verificável |
 |---|---|---|
 | P0 · Auditoria | Checkpoint, mapa de componentes, dados e riscos | Commit identificável, suíte local e lacunas publicadas. [Auditoria](PROJECT_AUDIT.md). |
-| P0 · Research Intelligence | Continuar a partir da posição 231 e usar a triagem por legendas nos itens acessíveis | Cobertura integral por método no registro. Cada lacuna de acesso tem posição e estado. [Fila](GUIA_REVISAO_PLAYLIST_WIN.md). |
+| P0 · Research Intelligence | Recuperar as posições 254, 263 e 264. Seguir os próximos itens a partir de 277 | Cobertura integral por método no registro. Cada lacuna de acesso tem posição e estado. [Fila](GUIA_REVISAO_PLAYLIST_WIN.md). |
 | P0 · Market Data | Conseguir base autorizada e inédita de WIN M1 e negócio a negócio | Hash, contrato, dias completos, calendário, origem, rolagem e data de corte comprováveis. [Especificação](MARKET_DATA_SPEC.md) · [Fontes consultadas](WIN_FONTES_INEDITAS.md). |
 | P1 · Strategy Lab | Abertura M2/M5 implementada e diagnosticada. Pré-registrar falso rompimento e hipóteses VWAP | Uma hipótese por versão, testes de causalidade e comparação com caixa. [Catálogo](STRATEGY_CATALOG.md). |
 | P1 · Validação | Executar período inédito, sensibilidade e auditoria de seleção | A versão fica congelada antes do teste final. Guardar todas as candidatas e custos. |

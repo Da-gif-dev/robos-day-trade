@@ -4,7 +4,7 @@ O checkpoint anterior às mudanças do Master Prompt é `65281e5`. O laboratóri
 
 | Área | Implementado e verificado no projeto | Lacuna que afeta a próxima etapa |
 |---|---|---|
-| Conteúdo | Catálogo de 1.419 posições, 215 com trechos revisados, fila persistente e janelas registradas no lote mais recente | 1.101 posições com link aguardam primeira análise, sete estão sem legenda e 96 estão sem link público. Nenhum item teve cobertura integral registrada. A fila sequencial retoma em 231. |
+| Conteúdo | Catálogo de 1.419 posições, 246 com trechos revisados, fila persistente e janelas registradas no lote mais recente | 1.070 posições com link aguardam primeira análise, sete estão sem legenda e 96 estão sem link público. Nenhum item teve cobertura integral registrada. Ficaram pendentes as posições 254, 263 e 264 deste lote. As aulas seguintes começam em 277. |
 | Dados | Validação de schema, fuso, sequência, limites de leitura e hash. Replay WIN M1 e Renko com prints ordenados | O BTG disponível termina em 28/11/2025. A amostra gratuita examinada da NegocIA contém WDO. O Profit Web nesta sessão abre no login. Livro, agressão, notícias com hora e séries cruzadas sincronizadas dependem de fontes próprias. |
 | Estratégias | Dez famílias da playlist, variantes em M2/M5 e Renko 6R independentes | Falta validação fora da amostra inédita e comparação de execução com Profit. O caso recente de M2/M5 manteve caixa. |
 | Avaliação | Desenvolvimento, validação, congelamento e período final. Monte Carlo por blocos, custos base e estresse | Faltam sensibilidade formal para os padrões novos, matriz de tentativas, auditoria de multiplicidade e MAE/MFE por caminho. |
