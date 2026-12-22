@@ -12,6 +12,8 @@ from contextlib import closing
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .playlist_captions import add_command, triage
+
 PLAYLIST_ID = "PL4dPKG5K74yEOoJl7ZjNyFrh3XYhs66hH"
 TOTAL = 1419
 CATALOG = Path("docs/catalogo_playlist_win.json")
@@ -201,6 +203,7 @@ def main() -> None:
     parser.add_argument("--midias", type=Path, default=MEDIA)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status", help="conta os estados das 1.419 posições")
+    add_command(commands, position, TOTAL)
     batch = commands.add_parser("lote", help="mostra os próximos itens que atendem ao filtro")
     batch.add_argument("--fila", choices=QUEUES, default="novas")
     batch.add_argument("--a-partir", type=position, metavar="POSICAO", default=1)
@@ -222,26 +225,29 @@ def main() -> None:
         if args.command == "registrar":
             saved = register(args.registro, catalog[args.posicao - 1],
                              Segment(args.metodo, args.inicio, args.fim, args.duracao, args.fonte, args.nota))
-        reviews = load_segments(args.registro)
-        media = find_media(args.midias)
-        if args.command in {"item", "registrar"}:
-            item = catalog[args.posicao - 1]
-            result = describe(item, reviews.get(item.key, []), media.get(item.key, []))
-            if saved is not None:
-                result["novo_segmento"] = saved
+        if args.command == "triagem":
+            result = triage(catalog, args)
         else:
-            rows = [describe(item, reviews.get(item.key, []), media.get(item.key, [])) for item in catalog]
-            if args.command == "status":
-                totals = Counter(row["estado"] for row in rows)
-                routes = Counter(row["via"] for row in rows)
-                result = {"posicoes": len(rows), "com_link_youtube": sum(item.url is not None for item in catalog),
-                          "estados": {name: totals[name] for name in STATES},
-                          "vias": {ROUTES[name]: routes[name] for name in ROUTES}}
+            reviews = load_segments(args.registro)
+            media = find_media(args.midias)
+            if args.command in {"item", "registrar"}:
+                item = catalog[args.posicao - 1]
+                result = describe(item, reviews.get(item.key, []), media.get(item.key, []))
+                if saved is not None:
+                    result["novo_segmento"] = saved
             else:
-                if args.limite <= 0:
-                    raise ValueError("o limite deve ser positivo")
-                pending = queue(rows[args.a_partir - 1:], args.fila)
-                result = {"fila": args.fila, "total_na_fila": len(pending), "itens": pending[:args.limite]}
+                rows = [describe(item, reviews.get(item.key, []), media.get(item.key, [])) for item in catalog]
+                if args.command == "status":
+                    totals = Counter(row["estado"] for row in rows)
+                    routes = Counter(row["via"] for row in rows)
+                    result = {"posicoes": len(rows), "com_link_youtube": sum(item.url is not None for item in catalog),
+                              "estados": {name: totals[name] for name in STATES},
+                              "vias": {ROUTES[name]: routes[name] for name in ROUTES}}
+                else:
+                    if args.limite <= 0:
+                        raise ValueError("o limite deve ser positivo")
+                    pending = queue(rows[args.a_partir - 1:], args.fila)
+                    result = {"fila": args.fila, "total_na_fila": len(pending), "itens": pending[:args.limite]}
         if sys.stdout.encoding and sys.stdout.encoding.lower().replace("-", "") != "utf8":
             sys.stdout.reconfigure(encoding="utf-8")
         print(json.dumps(result, ensure_ascii=False, indent=2))

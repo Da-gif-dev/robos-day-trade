@@ -2,6 +2,8 @@
 
 ## Pesquisa atual
 
+- Adicionada triagem local em lote para legendas TXT, SRT e VTT. Processadas 26 transcrições e publicados trechos revisados entre as posições 166 e 195. Atualizadas as fontes de dados para o teste de 60 sessões.
+
 - Revisados trechos de 32 aulas nas posições 124 a 165. Adicionados o retorno ao Keltner em M2/M5 e o alinhamento de quatro médias no Renko 6R. Registrada a janela proposta de 60 pregões de 2026 para a validação final.
 
 - Consultados 28 trechos nas posições 91 a 123. Implementados o rompimento de abertura em M2/M5 e a comparação de alinhamento 21/42/72 no Renko 6R. Registradas as fontes consultadas para pregões inéditos e o diagnóstico de abertura.

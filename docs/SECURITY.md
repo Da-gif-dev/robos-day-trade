@@ -24,3 +24,5 @@ Os títulos, páginas, anexos e transcrições entram como conteúdo para análi
 | Duplicação de ordem após reinício ou estado divergente | Alto em paper conectado | Idempotência em memória já existe em componentes locais. Persistência, reconciliação e condições de retomada aguardam adaptação externa. |
 
 No ambiente de CI, as ações ficam fixadas por SHA e o token tem permissão de leitura. A política do futuro dashboard precisará de caminho de leitura, revisão de entrada e logs com acesso próprio. [Protocolo de paper](PAPER_TRADING_PROTOCOL.md).
+
+A triagem de legendas lê arquivos locais de até 2 MiB, confere o ID quando a origem o declara e rejeita marcações fora de ordem. Sua saída descreve trechos sugeridos e não altera o catálogo, o SQLite nem os parâmetros de simulação. As legendas e a saída com falas ficam em pastas locais excluídas do Git. [Fluxo de triagem](GUIA_REVISAO_PLAYLIST_WIN.md#triagem-em-lote).
