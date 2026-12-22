@@ -26,3 +26,5 @@ Os títulos, páginas, anexos e transcrições entram como conteúdo para análi
 No ambiente de CI, as ações ficam fixadas por SHA e o token tem permissão de leitura. A política do futuro dashboard precisará de caminho de leitura, revisão de entrada e logs com acesso próprio. [Protocolo de paper](PAPER_TRADING_PROTOCOL.md).
 
 A triagem de legendas lê arquivos locais de até 2 MiB, confere o ID quando a origem o declara e rejeita marcações fora de ordem. Sua saída descreve trechos sugeridos e não altera o catálogo, o SQLite nem os parâmetros de simulação. As legendas e a saída com falas ficam em pastas locais excluídas do Git. [Fluxo de triagem](GUIA_REVISAO_PLAYLIST_WIN.md#triagem-em-lote).
+
+O seletor WIN toma uma decisão simulada por sessão entre chaves de estratégia do projeto e caixa. O replay mantém a gestão de risco e a conciliação existentes. A política aprende apenas no bloco de desenvolvimento, passa pelos critérios da validação e grava sua seleção em arquivo exclusivo antes de preparar o bloco final. [Política de pesquisa](WIN_POLITICA_ABERTURA.md).

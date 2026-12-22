@@ -38,3 +38,7 @@ A rodada comparou o retorno ao centro do Keltner em 574 pregões de desenvolvime
 | Keltner M2 | Estresse | 389 | −R$ 2.219 | −R$ 5,70 | 8,99% | 0,53 | 19,54% |
 | Keltner M5 | Base | 126 | −R$ 503 | −R$ 3,99 | 2,23% | 0,64 | 14,29% |
 | Keltner M5 | Estresse | 86 | −R$ 634 | −R$ 7,37 | 2,61% | 0,52 | 15,12% |
+
+## Seleção de estratégias por regime da abertura
+
+O replay comparou três políticas aprendidas, seis regras fixas e caixa. O recorte conhecido de 419 pregões produziu −R$ 464 sob estresse para a política de média por regime e −R$ 476 para a conservadora. Caixa já havia sido selecionado na validação de 2023. [Método e resultados](WIN_POLITICA_ABERTURA.md).

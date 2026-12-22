@@ -40,3 +40,7 @@ Cruzar as datas recebidas com o calendário antes de rodar o teste. O replay tem
 - O UP2DATA é contratado por pessoas jurídicas. O catálogo descreve as informações de negócios do canal de renda variável como consolidadas do dia. Um projeto público no GitHub usa armazenamento próprio para arquivos tick a tick e não fornece o lote com licença para esta pesquisa. [UP2DATA](https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/up2data/) · [Dados do canal](https://b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/up2data/dados-disponiveis/) · [Repositório](https://github.com/gustavobjorgefo/b3-data-collector).
 
 A janela segue em 02/01 a 31/03/2026. Nesta rodada, **zero dos 60 pregões foram verificados com preços autorizados**. Os testes locais de funcionamento dos replays M2/M5 e Renko 6R não medem desempenho de mercado.
+
+## Verificações do lote 07
+
+O boletim da B3 de 26/01/2026 permite conferir WING26 e WINJ26 e estatísticas diárias agregadas. Essa granularidade é insuficiente para executar M2, M5 ou Renko 6R. Os arquivos intradiários comerciais permanecem como fonte potencial. A nova rodada de política usou o BTG-ATS-A26 já disponível até 28/11/2025 e manteve o teste dos 60 pregões em aberto. [Boletim da B3](https://arquivos.b3.com.br/bdi/download/bdi/2026-01-26/BDI_03-4_20260126.pdf#page=55) · [Política da abertura](WIN_POLITICA_ABERTURA.md).

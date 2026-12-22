@@ -244,6 +244,20 @@ def evaluate(
     return result
 
 
+def load_inputs(paths: Sequence[Path], source: str, price_basis: str) -> tuple[list[Session], dict]:
+    if not 1 <= len(paths) <= 12:
+        raise ValueError("use de um a 12 arquivos em ordem cronológica")
+    data_agent = MarketDataAgent(WINDOW)
+    sessions, hashes = [], []
+    for path in paths:
+        candles, digest = read_candle_csv(path)
+        sessions.extend(data_agent.prepare(candles))
+        hashes.append(digest)
+    provenance = {"source": provenance_label(source), "price_basis": provenance_label(price_basis),
+                  "csv_sha256": hashes}
+    return sessions, provenance
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", action="append", type=Path, required=True, help="CSV M1, um ou mais arquivos em ordem")
@@ -261,16 +275,7 @@ def main() -> None:
     parser.add_argument("--details", action="store_true", help="inclui operações período final no JSON")
     args = parser.parse_args()
     try:
-        if len(args.csv) > 12:
-            raise ValueError("use até 12 arquivos em ordem cronológica")
-        data_agent = MarketDataAgent(WINDOW)
-        sessions, hashes = [], []
-        for path in args.csv:
-            candles, digest = read_candle_csv(path)
-            sessions.extend(data_agent.prepare(candles))
-            hashes.append(digest)
-        provenance = {"source": provenance_label(args.source), "price_basis": provenance_label(args.price_basis),
-                      "csv_sha256": hashes}
+        sessions, provenance = load_inputs(args.csv, args.source, args.price_basis)
         report = evaluate(sessions, provenance, args.validation_start, args.holdout_start,
                           MonteCarloConfig(workers=args.workers), args.report, details=args.details,
                           contextual=args.rules == "contextual", refined=args.rules == "playlist",

@@ -235,18 +235,29 @@ def close_position(position: Position, raw: int, stamp: datetime, reason: str, c
 
 
 def run(days: Sequence[PreparedDay], key: str, costs: Costs, *, contextual: bool = False) -> AuditAgent:
-    agent = next(agent for agent in (*AGENTS, *TUTORIAL_AGENTS, *FILTERED_TUTORIAL_AGENTS,
-                                     *PATTERN_TUTORIAL_AGENTS, *REVERSAL_TUTORIAL_AGENTS, *OPENING_TUTORIAL_AGENTS,
-                                     *KELTNER_TUTORIAL_AGENTS)
-                 if agent.key == key)
+    return run_schedule(days, (key,) * len(days), costs, contextual=contextual)
+
+
+def run_schedule(
+    days: Sequence[PreparedDay], choices: Sequence[str | None], costs: Costs, *,
+    contextual: bool = False, earliest_signal: int = 0,
+) -> AuditAgent:
+    minutes_by_key = {agent.key: agent.minutes for agent in (
+        *AGENTS, *TUTORIAL_AGENTS, *FILTERED_TUTORIAL_AGENTS, *PATTERN_TUTORIAL_AGENTS,
+        *REVERSAL_TUTORIAL_AGENTS, *OPENING_TUTORIAL_AGENTS, *KELTNER_TUTORIAL_AGENTS,
+    )}
     audit = AuditAgent(INITIAL_CASH)
     cash = INITIAL_CASH
-    for day in days:
+    for day, key in zip(days, choices, strict=True):
+        if audit.sessions and day.session.day <= audit.sessions[-1].day:
+            raise ValueError("sessão repetida ou fora de ordem no replay WIN")
         starting_cash = cash
         prior_trades = len(audit.trades)
         position: Position | None = None
         pending: Pending | None = None
-        signals = day.signals[key]
+        signals = day.signals[key] if key is not None else {}
+        if earliest_signal:
+            signals = {minute: signal for minute, signal in signals.items() if minute >= earliest_signal}
         last_index = len(day.prices) - 1
         audit.bars += len(day.prices)
         for i, price in enumerate(day.prices):
@@ -268,7 +279,7 @@ def run(days: Sequence[PreparedDay], key: str, costs: Costs, *, contextual: bool
                     signal = signals[i]
                     first = i + costs.delay
                     level = signal.trigger if signal.limit is None else signal.limit
-                    last = first if level is None else first + 2 * agent.minutes - 1
+                    last = first if level is None else first + 2 * minutes_by_key[key] - 1
                     reference = ticks(level) if level is not None else day.prices[i - 1].close
                     pending = Pending(signal, first, last, reference)
                 if pending is not None and i <= pending.last:
