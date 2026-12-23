@@ -1,6 +1,6 @@
 # Catálogo de estratégias e experimentos
 
-As versões em código estão nos módulos `masuda`, `masuda_refined`, `win_tutorials` e `renko`. O identificador da estratégia, perfil de custo, versão Git e recorte de dados devem acompanhar cada rodada. [Dez estratégias da playlist](WALL_STREET_INVEST.md) · [M2/M5](TEMPOS_GRAFICOS_WIN.md) · [Renko](RENKO_WIN.md).
+As versões em código estão nos módulos `masuda`, `masuda_refined`, `win_tutorials`, `win_structure` e `renko`. O identificador da estratégia, perfil de custo, versão Git e recorte de dados devem acompanhar cada rodada. [Dez estratégias da playlist](WALL_STREET_INVEST.md) · [M2/M5](TEMPOS_GRAFICOS_WIN.md) · [Renko](RENKO_WIN.md).
 
 | Hipótese | Regras disponíveis ou pré-especificação | Estado |
 |---|---|---|
@@ -9,7 +9,8 @@ As versões em código estão nos módulos `masuda`, `masuda_refined`, `win_tuto
 | Retorno à média | Combina desvio em bandas com oscilador e saídas definidas. O experimento Keltner M2/M5 exige alinhamento 20/60 e retorno à MME 20. | Diagnóstico negativo para Keltner M2/M5. |
 | Renko 6R | Pullback MME 21/72, filtro MACD e variantes isoladas de alvo, validade, entrada pela MME 72, histograma e alinhamentos de três e quatro médias. | Simulação sintética. |
 | Opening Range Breakout | Faixa inicial de 30 minutos completos e primeiro fechamento fora dela em M2 ou M5. Gatilho além do candle confirmador e invalidação um tick dentro da faixa. Benchmark caixa. | Diagnóstico negativo. Teste inédito pendente. |
-| Failed Breakout e gaps | Definir o extremo antes da sessão, exigir fechamento de volta para dentro da faixa e confirmação posterior. Gap precisa de contratos e fechamentos comparáveis. | Pendente de especificação final e dados. |
+| Estrutura de mercado | BOS com reteste, varredura de pivô, CHoCH pós-varredura e FVG com reteste em M2/M5. | Seleção ficou em caixa. [Regras e diagnóstico](WIN_ESTRUTURA_MERCADO.md). |
+| Falso rompimento de faixa e gap de abertura | A hipótese de faixa exige extremos definidos antes da sessão, retorno para dentro e confirmação posterior. O gap de abertura exige contratos e fechamentos comparáveis entre sessões. | Pendente de especificação final e dados. |
 | VWAP Pullback e Mean Reversion | Separar reteste direcional de afastamento em lateral. Avaliar P&L por unidade e distinguir VWAP do candle de VWAP por negócio. | Variantes de VWAP disponíveis. Experimentos independentes pendentes. |
 | Volatility Expansion e momentum | Comparar amplitude com medida disponível na barra anterior. Testar individualmente. | Filtro ATR existente. Estudo de sensibilidade pendente. |
 | Order Flow, absorção, liquidez e Volume Profile | Eventos com negócio, volumes por preço, lado agressor identificado e livro causal onde necessário. Comparar a medida com uma referência simples. | Bloqueado por dados. |

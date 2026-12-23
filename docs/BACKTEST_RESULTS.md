@@ -1,5 +1,7 @@
 # Resultados quantitativos do WIN
 
+A rodada de estrutura comparou BOS com reteste, varredura de pivô, CHoCH pós-varredura e reteste de FVG em M2 e M5, além dos dois controles. A seleção em 2023 escolheu caixa. No diagnóstico 2024–2025 reutilizado, somente CHoCH pós-varredura M2 ficou positivo sob estresse, com +R$ 477 e drawdown de 3,86%. Nenhuma regra avançou. [Método e resultados completos](WIN_ESTRUTURA_MERCADO.md).
+
 O checkpoint `65281e5` registra o experimento de reversões. A réplica com métricas ampliadas manteve as mesmas regras, dois perfis de custos e 4.096 cenários. Foram 574 sessões de desenvolvimento em 2020–2022, 230 de validação em 2023 e 419 de diagnóstico de 02/01/2024 a 28/11/2025. Caixa venceu na seleção. O período final recebe `previously_seen`. [Fonte BTG](https://alphalab.btgpactual.com/datasets/publication:7a74b3ae-90e0-4393-b1e0-01e61c0bedba).
 
 | Regra | Custos | Op. | Líquido | Expectância por operação | Sequência de perdas | Sharpe | Sortino | Calmar | Faixa de 95% do P&L por sessão |

@@ -1,4 +1,4 @@
-"""Comparação cronológica das dez hipóteses no simulador local de WIN."""
+"""Comparação cronológica de hipóteses no simulador local de WIN."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from .monte_carlo import CandidatePath, MonteCarloAgent, MonteCarloConfig
 from .replay import AuditAgent
 from .research import bootstrap_mean_interval, period
 from .strategies.masuda import AGENTS, TICK
+from .strategies.win_structure import BOS_RETEST_BARS, FVG_RETEST_BARS, PIVOT_RADIUS, STRUCTURE_AGENTS, SWEEP_CONFIRM_BARS
 from .strategies.win_tutorials import (
     FILTERED_TUTORIAL_AGENTS, KELTNER_SLOW, KELTNER_TUTORIAL_AGENTS, KELTNER_WIDTH, LAST_OPEN_SIGNAL_MINUTE,
     OPENING_TUTORIAL_AGENTS, OPEN_RANGE_MINUTES,
@@ -102,7 +103,8 @@ def evaluate(
     simulation: MonteCarloConfig, report_path: Path, *, details: bool = False, contextual: bool = False,
     refined: bool = False, compare_timeframes: bool = False, tutorials: bool = False,
     filtered_tutorials: bool = False, pattern_tutorials: bool = False, reversal_tutorials: bool = False,
-    opening_tutorials: bool = False, keltner_tutorials: bool = False, fresh_after: date | None = None,
+    opening_tutorials: bool = False, keltner_tutorials: bool = False, structure_tutorials: bool = False,
+    fresh_after: date | None = None,
 ) -> dict:
     selection_path = report_path.with_suffix(".selection.json")
     if report_path.suffix.lower() != ".json" or report_path.exists() or selection_path.exists():
@@ -110,9 +112,9 @@ def evaluate(
     if not validation_start < holdout_start:
         raise ValueError("a validação deve vir antes da amostra final")
     tutorials = (tutorials or filtered_tutorials or pattern_tutorials or reversal_tutorials
-                 or opening_tutorials or keltner_tutorials)
+                 or opening_tutorials or keltner_tutorials or structure_tutorials)
     if tutorials and (contextual or refined or compare_timeframes):
-        raise ValueError("as duas aulas M2/M5 usam periodicidades e filtros próprios")
+        raise ValueError("as regras das aulas usam periodicidades e filtros próprios")
     if fresh_after is not None:
         require_unseen_holdout(holdout_start, fresh_after)
     blocks = {
@@ -139,10 +141,12 @@ def evaluate(
         agents = (*agents, *OPENING_TUTORIAL_AGENTS)
     if keltner_tutorials:
         agents = (*agents, *KELTNER_TUTORIAL_AGENTS)
+    if structure_tutorials:
+        agents = (*agents, *STRUCTURE_AGENTS)
     setup = {"contextual": contextual, "refined": refined, "tutorials": tutorials,
              "filtered_tutorials": filtered_tutorials, "pattern_tutorials": pattern_tutorials,
              "reversal_tutorials": reversal_tutorials, "opening_tutorials": opening_tutorials,
-             "keltner_tutorials": keltner_tutorials}
+             "keltner_tutorials": keltner_tutorials, "structure_tutorials": structure_tutorials}
     comparisons, paths = {}, []
     candidates = {}
     for frame in frames:
@@ -207,6 +211,12 @@ def evaluate(
         frozen["experiment"] += "_keltner_pullback"
         frozen["keltner_pullback"] = {"ema_periods": [20, KELTNER_SLOW], "atr_period": 20,
                                      "atr_multiple": KELTNER_WIDTH, "stop_offset_ticks": 1}
+    if structure_tutorials:
+        frozen["experiment"] += "_price_structure_v1"
+        frozen["price_structure"] = {"pivot_bars_each_side": PIVOT_RADIUS, "bos_retest_max_bars": BOS_RETEST_BARS,
+                                     "sweep_confirmation_max_bars": SWEEP_CONFIRM_BARS,
+                                     "fvg_retest_max_bars": FVG_RETEST_BARS, "fvg_middle_min_body_share": 0.6,
+                                     "level_offset_ticks": 1, "reward_risk": 1.5}
     if fresh_after is not None:
         frozen["holdout_unseen_after"] = fresh_after
     if compare_timeframes:
@@ -267,7 +277,7 @@ def main() -> None:
     parser.add_argument("--holdout-start", type=date.fromisoformat, required=True)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--rules", choices=("playlist", "contextual", "original", "aulas-m2-m5", "aulas-filtradas",
-                                            "aulas-formacoes", "aulas-reversao", "abertura", "keltner"),
+                                            "aulas-formacoes", "aulas-reversao", "abertura", "keltner", "estrutura"),
                         default="contextual")
     parser.add_argument("--fresh-after", type=date.fromisoformat, help="última data já consultada no projeto")
     parser.add_argument("--compare-timeframes", action="store_true", help="testa sinais M1, M2 e M5 nos mesmos pregões")
@@ -284,7 +294,7 @@ def main() -> None:
                           pattern_tutorials=args.rules == "aulas-formacoes",
                           reversal_tutorials=args.rules == "aulas-reversao",
                           opening_tutorials=args.rules == "abertura", keltner_tutorials=args.rules == "keltner",
-                          fresh_after=args.fresh_after)
+                          structure_tutorials=args.rules == "estrutura", fresh_after=args.fresh_after)
         print(json.dumps({"selected": report["selected_before_holdout"], "status": report["status"],
                           "report": str(args.report)}, ensure_ascii=False))
     except (csv.Error, ValueError, OSError) as error:

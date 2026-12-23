@@ -2,6 +2,8 @@
 
 ## Pesquisa atual
 
+- Adicionados oito agentes de estrutura do WIN em M2 e M5. A seleção com 4.096 cenários ficou em caixa. Publicados o diagnóstico de custos e o mapeamento das referências do LuxAlgo e da Wall Street Invest.
+
 - Comparadas janelas adaptativas de 120 e 240 pregões. Adicionada a conferência dos 60 pregões reservados e a derivação de M1 a partir de negócios. Publicadas notas de 31 aulas entre as posições 231 e 276.
 
 - Comparado seletor offline por regime de abertura com seis regras fixas e caixa. A validação histórica selecionou caixa. Publicadas notas de 30 aulas entre as posições 196 e 230.

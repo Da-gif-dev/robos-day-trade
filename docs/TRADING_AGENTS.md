@@ -9,7 +9,7 @@ Os papéis podem compartilhar componentes. O motor de dados, sinal, risco, avali
 | 03 · Market Data Engineer | Leitores de candles e negócios, proveniência e checagem de sequência. Calendário e mapa explícito de rolagem aguardam ingestão. |
 | 04 · Tape Reading Specialist | Pendente de negócios com lado agressor conhecido e sequência completa. |
 | 05 · Order Book Specialist | Pendente de eventos do livro, incluindo cancelamentos e mudanças no topo. |
-| 06 · Price Action Specialist | Padrões de candle, pivôs, rompimentos e reversões nas estratégias WIN. |
+| 06 · Price Action Specialist | Padrões de candle, pivôs, rompimentos e reversões nas estratégias WIN. O conjunto de estrutura testa quatro regras em M2 e M5. [Agentes de estrutura](WIN_ESTRUTURA_MERCADO.md). |
 | 07 · VWAP Specialist | VWAP aproximada dos candles e bandas. VWAP exata e ancoragem adicional aguardam volume por negócio e protocolo. |
 | 08 · Volume Profile Specialist | Pendente de volume por preço, resolução da grade e regra para VAH, VAL e POC. |
 | 09 · Opening Range Specialist | Próxima candidata M2/M5. Depende de janela de abertura congelada e calendário. |
