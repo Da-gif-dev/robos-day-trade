@@ -2,6 +2,8 @@
 
 ## Pesquisa atual
 
+- Comparados separadamente os filtros de M5 fechado e volume relativo no CHoCH M2. A avaliação histórica continuou selecionando caixa. Registrados o caminho documentado para vencimentos antigos no Replay e as fontes consultadas para o lote de negócios.
+
 - Adicionados oito agentes de estrutura do WIN em M2 e M5. A seleção com 4.096 cenários ficou em caixa. Publicados o diagnóstico de custos e o mapeamento das referências do LuxAlgo e da Wall Street Invest.
 
 - Comparadas janelas adaptativas de 120 e 240 pregões. Adicionada a conferência dos 60 pregões reservados e a derivação de M1 a partir de negócios. Publicadas notas de 31 aulas entre as posições 231 e 276.

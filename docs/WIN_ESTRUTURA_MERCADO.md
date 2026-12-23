@@ -46,7 +46,21 @@ python -m daytrade_bot.win_research --rules estrutura --csv caminho/win-m1.csv `
 
 O arquivo BTG lido localmente tem SHA-256 `dc9a661df39efa85de1032d71cc2a8cca1a4a8626ac8698bb974a829337a4e23`. Os relatórios locais com a proveniência BTG e as operações detalhadas estão em `reports/`. O SHA-256 do diagnóstico é `5fef451aca5ccd7df2978f3f0ecbc2b37f566d5559e0aabea955e65dd10edf51`. O da seleção anterior ao diagnóstico é `2613251ba1cb844c59713079d01abd129d5426e7b67e70e8109b2173365e7e25`. A execução por candles é local.
 
+## CHoCH M2 com confirmação adicional
+
+A opção `--rules estrutura-choch` acrescenta dois filtros independentes ao conjunto original, com os mesmos gatilho, stop, alvo e custos. O primeiro aceita a direção do CHoCH somente se a MME 9 estiver do lado correto da MME 21 e se mover no sentido do sinal no último candle M5 fechado. São exigidos pelo menos 22 candles M5 encerrados na sessão. O segundo exige volume em contratos acima da média dos 21 candles M2 anteriores. Nenhuma combinação de filtros entrou na rodada. [WSI 275, exemplo com volume relativo](https://www.youtube.com/watch?v=XkAj506249c&t=400s).
+
+O diagnóstico usou a mesma base BTG e as mesmas divisões acima. Caixa venceu com 4.096 cenários. Os dois filtros perderam na seleção de 2023 sob os dois perfis de custos. A confirmação em M5 ainda ficou abaixo do mínimo de 30 operações na seleção sob estresse. O aumento de P&L do filtro de volume em 2024–2025 ocorreu no período já consultado e a estratégia continuou em `research_only`.
+
+| Regra | 2020–22 estresse | 2023 estresse | Operações em 2023 sob estresse | 2024–25 estresse | Drawdown sob estresse em 2024–25 |
+|---|---:|---:|---:|---:|---:|
+| CHoCH M2 original | −R$ 3.490 | −R$ 1.687 | 94 | +R$ 477 | 3,86% |
+| CHoCH M2 com tendência M5 | +R$ 798 | −R$ 482 | 20 | +R$ 47 | 1,07% |
+| CHoCH M2 com volume relativo | −R$ 3.612 | −R$ 1.138 | 76 | +R$ 682 | 2,60% |
+
+Para reproduzir, use `--rules estrutura-choch` no comando acima e destine a saída a `reports/wsi-win-choch-filtros-diagnostico.json`. O SHA-256 da seleção é `67518da4d6ae02a3abab56e5f30c2786fe8e268ecaf6a0021ffaa2b9846794ac`. O do diagnóstico é `d97a566350b9f2ad6825282ab41d99025b2bc5cf04f6811ac59d5ed4706a7158`. Dados dos 60 pregões reservados, execução no Profit e confirmação Renko 6R seguem pendentes. [Verificação de acesso](WIN_FONTES_INEDITAS.md#verificação-para-o-choch-e-o-replay-no-profit).
+
 ## Caminho para mais evidência
 
-1. Medir a contribuição de um filtro por vez. A confirmação em M5 fechado antes do gatilho M2 e o volume relativo a candles anteriores são hipóteses separadas. Comparar cada uma com a regra sem filtro e caixa em desenvolvimento e validação. As médias e o MACD do projeto já oferecem referências para tendência e momento. As camadas do LuxAlgo são inspiração para esses testes. [WSI 125, pivô com MME9](https://www.youtube.com/watch?v=tH0l8KtKOP0&t=47s) · [WSI 275, volume relativo](https://www.youtube.com/watch?v=XkAj506249c&t=400s) · [Signals & Overlays](https://www.luxalgo.com/library/indicator/luxalgo-signals-overlays/) · [Oscillator Matrix](https://www.luxalgo.com/library/indicator/luxalgo-oscillator-matrix/).
+1. Usar comparações isoladas com a regra de origem e com caixa. As médias e o MACD do projeto oferecem referências para tendência e momento. As camadas do LuxAlgo servem como referências para esses testes. [WSI 125, pivô com MME9](https://www.youtube.com/watch?v=tH0l8KtKOP0&t=47s) · [Signals & Overlays](https://www.luxalgo.com/library/indicator/luxalgo-signals-overlays/) · [Oscillator Matrix](https://www.luxalgo.com/library/indicator/luxalgo-oscillator-matrix/).
 2. Reservar negócios sequenciados e autorizados do WIN em pregões inéditos. São necessários para reproduzir o Renko 6R, confirmar a ordem intraminuto e testar se a estrutura M2/M5 acrescenta informação ao gatilho de um tijolo concluído. Medidas de volume por preço requerem os negócios. Hipóteses sobre ordens passivas, fila e cancelamentos requerem eventos do livro, com lado agressor verificável quando pertinente. [WSI 221, configuração 6R](https://www.youtube.com/watch?v=9u-WlPUD-Qc&t=251s) · [Renko no laboratório](RENKO_WIN.md) · [Fontes pesquisadas](WIN_FONTES_INEDITAS.md).

@@ -11,6 +11,8 @@ from .masuda import TICK, Features, Signal, StrategyAgent, candle_stop, candle_t
 
 KELTNER_SLOW = 60
 KELTNER_WIDTH = 2.0
+M5_MIN_CLOSED = 22
+VOLUME_LOOKBACK = 21
 
 
 def weighted_average(values: Sequence[float]) -> float:
@@ -74,17 +76,26 @@ TUTORIAL_AGENTS = (
 )
 
 
+def aligned_with_closed_m5(f: TutorialFeatures, i: int, direction: int) -> bool:
+    closed_m5 = (i + 1) * 2 // 5
+    return M5_MIN_CLOSED <= closed_m5 <= len(f.trend_m5) and f.trend_m5[closed_m5 - 1] == direction
+
+
 def pullback_with_m5(f: TutorialFeatures, i: int) -> Signal | None:
     signal = aligned_pullback(f, i)
-    closed_m5 = (i + 1) * 2 // 5
-    if signal and 22 <= closed_m5 <= len(f.trend_m5) and f.trend_m5[closed_m5 - 1] == signal.direction:
+    if signal and aligned_with_closed_m5(f, i, signal.direction):
         return signal
     return None
 
 
+def above_prior_volume(f: Features, i: int) -> bool:
+    return (i >= VOLUME_LOOKBACK
+            and f.bars[i].volume > fmean(bar.volume for bar in f.bars[i - VOLUME_LOOKBACK:i]))
+
+
 def pivot_with_volume(f: TutorialFeatures, i: int) -> Signal | None:
     signal = pivot_breakout(f, i)
-    if signal and f.bars[i].volume > fmean(bar.volume for bar in f.bars[i - 21:i]):
+    if signal and above_prior_volume(f, i):
         return signal
     return None
 

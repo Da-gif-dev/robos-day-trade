@@ -6,7 +6,7 @@ from typing import Sequence
 
 from ..domain import Candle
 from .masuda import TICK, Signal, StrategyAgent, candle_stop, candle_trigger, strength
-from .win_tutorials import TutorialFeatures
+from .win_tutorials import TutorialFeatures, above_prior_volume, aligned_with_closed_m5
 
 PIVOT_RADIUS = 2
 BOS_RETEST_BARS = 5
@@ -125,8 +125,27 @@ def structure_rule(features: StructureFeatures, i: int, *, rule: str) -> Signal 
     return features.structure[rule].get(i)
 
 
+def choch_with_m5(f: StructureFeatures, i: int) -> Signal | None:
+    signal = structure_rule(f, i, rule="choch_varredura")
+    if signal and aligned_with_closed_m5(f, i, signal.direction):
+        return signal
+    return None
+
+
+def choch_with_volume(f: StructureFeatures, i: int) -> Signal | None:
+    signal = structure_rule(f, i, rule="choch_varredura")
+    if signal and above_prior_volume(f, i):
+        return signal
+    return None
+
+
 STRUCTURE_AGENTS = tuple(
     StrategyAgent(f"{rule}_m{minutes}", minutes, 3, partial(structure_rule, rule=rule))
     for minutes in (2, 5)
     for rule in ("bos_reteste", "varredura_pivo", "choch_varredura", "fvg_reteste")
+)
+
+FILTERED_CHOCH_AGENTS = (
+    StrategyAgent("choch_varredura_m2_contexto_m5", 2, 3, choch_with_m5),
+    StrategyAgent("choch_varredura_m2_volume", 2, 3, choch_with_volume),
 )

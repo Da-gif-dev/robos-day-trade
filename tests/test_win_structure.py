@@ -1,10 +1,13 @@
 import unittest
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 from daytrade_bot.domain import Candle
 from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import Signal
-from daytrade_bot.strategies.win_structure import STRUCTURE_AGENTS, StructureFeatures, gap_signals, structure_signals
+from daytrade_bot.strategies.win_structure import (
+    STRUCTURE_AGENTS, StructureFeatures, choch_with_m5, choch_with_volume, gap_signals, structure_signals,
+)
 from daytrade_bot.win_replay import BASE, WINDOW, prepare, run
 
 
@@ -47,6 +50,28 @@ class WinStructureTest(unittest.TestCase):
         })
         for rows in ((*TREND, (92, 113, 94)), (*TREND, (103, 120, 113), (92, 120, 94))):
             self.assertEqual(structure_signals(ranges(rows))["choch_varredura"], {})
+
+    def test_choch_m5_filter_uses_only_the_last_closed_m5(self):
+        bars = ranges((*((160, 160, 160),) * 47, *TREND, (103, 120, 113), (92, 113, 94)))
+        signal_index = len(bars) - 1  # Fechamento M2 às 10h56, último M5 fechado às 10h55.
+        falling = [(200 - i,) * 4 for i in range(23)]
+        invalid_future = (400,) * 4
+        for context in (falling, [*falling, invalid_future]):
+            features = StructureFeatures(bars, 2, context_m5=ohlc(context, minutes=5))
+            self.assertEqual(choch_with_m5(features, signal_index), Signal(-1, stop=605, trigger=455))
+        rising = [(200 + i,) * 4 for i in range(23)]
+        features = StructureFeatures(bars, 2, context_m5=ohlc((*rising, (10,) * 4), minutes=5))
+        self.assertIsNone(choch_with_m5(features, signal_index))
+
+    def test_choch_volume_filter_requires_strictly_above_prior_average(self):
+        bars = ranges((*((160, 160, 160),) * 12, *TREND, (103, 120, 113), (92, 113, 94)))
+        signal_index = len(bars) - 1
+        self.assertIsNone(choch_with_volume(StructureFeatures(bars, 2), signal_index))
+        lifted = (*bars[:-1], replace(bars[-1], volume=101))
+        self.assertEqual(choch_with_volume(StructureFeatures(lifted, 2), signal_index),
+                         Signal(-1, stop=605, trigger=455))
+        short_history = lifted[4:]
+        self.assertIsNone(choch_with_volume(StructureFeatures(short_history, 2), len(short_history) - 1))
 
     def test_gap_mirrors_direction_and_is_consumed_by_first_touch_or_expiry(self):
         initial = ((100, 103, 99, 101), (101, 111, 100, 110), (110, 113, 107, 111))
