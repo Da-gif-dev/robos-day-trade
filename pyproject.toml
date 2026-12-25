@@ -14,6 +14,11 @@ dependencies = []
 
 [project.scripts]
 daytrade-bot = "daytrade_bot.cli:main"
+quantdesk = "daytrade_bot.quantdesk:main"
+quantdesk-dashboard = "daytrade_bot.desk_dashboard:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+daytrade_bot = ["quantdesk.html"]

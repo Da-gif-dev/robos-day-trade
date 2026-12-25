@@ -7,8 +7,9 @@ from statistics import fmean, pstdev
 from typing import Callable, Sequence
 
 from ..domain import Candle
+from ..instruments import WIN
 
-TICK = 5
+TICK = WIN.tick_size
 
 
 @dataclass(frozen=True, slots=True)

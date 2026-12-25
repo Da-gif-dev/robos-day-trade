@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src '__STYLE_HASH__'; script-src '__SCRIPT_HASH__'; base-uri 'none'; form-action 'none'">
+<title>QuantDesk | Laboratório WIN</title>
+<style>
+  :root {
+    color-scheme: dark; --bg:#0d1413; --panel:#131d1b; --border:#293a36; --muted:#a7bbb3;
+    --text:#eff6ed; --accent:#bef975; --danger:#ff9b8e; --amber:#f5cb88;
+    font-family:"Aptos", "Segoe UI", sans-serif; font-variant-numeric:tabular-nums;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); }
+  a { color:inherit; }
+  button,select { font:inherit; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  header { border-bottom:1px solid var(--border); }
+  .shell { max-width:1380px; margin:auto; padding-inline:clamp(18px,4vw,64px); }
+  .top { min-height:64px; display:flex; align-items:center; gap:24px; justify-content:space-between; flex-wrap:wrap; padding-block:12px; }
+  .brand { display:flex; gap:12px; align-items:center; font-weight:750; letter-spacing:-.035em; font-size:1.35rem; }
+  .mark { width:19px; height:19px; display:grid; grid-template-columns:repeat(3,1fr); align-items:end; gap:3px; }
+  .mark i { background:var(--accent); height:40%; border-radius:1px; }
+  .mark i:nth-child(2) { height:70%; } .mark i:nth-child(3) { height:100%; }
+  nav { display:flex; gap:22px; flex-wrap:wrap; }
+  nav a { text-decoration:none; color:var(--muted); font-size:.9rem; }
+  nav a:hover { color:var(--accent); }
+  main { padding-block:28px 56px; }
+  .hero { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:24px; align-items:end; margin-bottom:20px; }
+  .eyebrow { color:var(--accent); font-family:Consolas,monospace; font-size:.79rem; letter-spacing:.12em; text-transform:uppercase; }
+  h1 { margin:7px 0; font-size:clamp(2rem,5vw,3.45rem); line-height:1; letter-spacing:-.062em; }
+  h2 { font-size:1.18rem; letter-spacing:-.025em; margin:0; }
+  p { margin:6px 0 0; color:var(--muted); font-size:.9rem; }
+  .snapshot { text-align:right; }
+  .snapshot output { display:block; font-size:1.65rem; font-weight:700; letter-spacing:-.035em; }
+  .notice { border:1px solid #45593b; background:#1a281d; padding:11px 14px; border-radius:8px; color:#def4cb;
+    display:flex; gap:10px 22px; flex-wrap:wrap; align-items:center; margin-bottom:18px; font-size:.86rem; }
+  .tag { font:700 .74rem Consolas,monospace; color:var(--accent); letter-spacing:.055em; }
+  .controls { display:flex; flex-wrap:wrap; align-items:end; gap:14px; margin-bottom:14px; }
+  label { color:var(--muted); font-size:.83rem; display:grid; gap:6px; }
+  select { border:1px solid var(--border); border-radius:7px; background:var(--panel); color:var(--text); min-height:40px; padding:7px 28px 7px 11px; max-width:100%; }
+  .cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+  .card,.panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; }
+  .card { padding:14px 16px; }
+  .caption { color:var(--muted); font-size:.81rem; margin-bottom:5px; display:block; }
+  .card output { font-size:clamp(1.2rem,2.8vw,1.65rem); font-weight:700; letter-spacing:-.045em; }
+  .positive { color:var(--accent); } .negative { color:var(--danger); }
+  .layout { display:grid; grid-template-columns:minmax(0,2.15fr) minmax(245px,1fr); gap:14px; align-items:stretch; }
+  .panel { min-width:0; margin:0; }
+  .section-title { padding:15px 17px; border-bottom:1px solid var(--border); }
+  .chart-core { padding:13px 12px 9px; }
+  canvas { width:100%; height:245px; display:block; }
+  .chart-foot { display:flex; justify-content:space-between; padding:0 17px 13px; color:var(--muted); font-size:.76rem; }
+  dl { margin:0; padding:4px 16px 13px; }
+  .fact { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); font-size:.82rem; }
+  .fact:last-child { border-bottom:0; }
+  dt { color:var(--muted); } dd { margin:0; text-align:right; }
+  .section { margin-top:15px; scroll-margin-top:15px; }
+  .table-wrap { max-width:100%; overflow:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.83rem; white-space:nowrap; }
+  th,td { padding:10px 14px; text-align:right; border-bottom:1px solid var(--border); }
+  tr:last-child td { border-bottom:0; }
+  th { color:var(--muted); font-weight:550; background:#182421; }
+  th:first-child,td:first-child { text-align:left; }
+  tbody tr[data-selected] { background:#203021; }
+  tbody tr:hover { background:#1d2b27; }
+  .choose { border:0; padding:3px 0; margin:0; background:none; color:var(--text); text-align:left; cursor:pointer; }
+  .choose:hover { color:var(--accent); text-decoration:underline; }
+  .empty { color:var(--muted); padding:20px 16px; }
+  .audit-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .agent-list { list-style:none; padding:5px 16px 12px; margin:0; }
+  .agent-list li { padding:8px 0; font-size:.82rem; border-bottom:1px solid var(--border); }
+  .agent-list li:last-child { border:0; }
+  .agent-list small { display:block; color:var(--muted); margin-top:2px; }
+  .agent-list .blocked { color:var(--amber); }
+  .source { padding:12px 17px 18px; overflow-wrap:anywhere; }
+  .source p { margin-bottom:8px; }
+  @media (max-width:850px) { .layout { grid-template-columns:1fr; } .top { gap:12px 24px; } }
+  @media (max-width:580px) { .cards,.audit-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .hero,.audit-grid { grid-template-columns:1fr; } .snapshot { text-align:left; } nav { gap:13px; } .controls label { max-width:100%; } }
+</style>
+</head>
+<body>
+<header><div class="shell top">
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>QuantDesk</div>
+  <nav aria-label="Seções"><a href="#resumo">Visão geral</a><a href="#ranking">Ranking</a><a href="#operacoes">Operações</a><a href="#auditoria">Auditoria</a></nav>
+</div></header>
+<main class="shell" id="resumo">
+  <div class="hero">
+    <div><div class="eyebrow" id="market"></div><h1>Laboratório de estratégias</h1><p id="range"></p></div>
+    <div class="snapshot"><span class="caption">Último fechamento do lote</span><output id="quote"></output><p id="quote-date"></p></div>
+  </div>
+  <div class="notice"><span class="tag" id="mode">BACKTEST</span><span id="eligibility"></span><span>Paper trading · não executado</span></div>
+  <div class="controls">
+    <label>Estratégia no diagnóstico<select id="strategy"></select></label>
+    <label>Perfil de custos<select id="profile"><option value="stress">Estresse</option><option value="base">Base</option></select></label>
+  </div>
+  <div class="cards">
+    <article class="card"><span class="caption">Saldo virtual</span><output id="balance"></output></article>
+    <article class="card"><span class="caption">P&L líquido</span><output id="pnl"></output></article>
+    <article class="card"><span class="caption">Drawdown máximo</span><output id="dd"></output></article>
+    <article class="card"><span class="caption">Fator de lucro</span><output id="pf"></output></article>
+  </div>
+  <div class="layout">
+    <figure class="panel">
+      <figcaption class="section-title"><h2>Curva de capital</h2><p id="chart-caption"></p></figcaption>
+      <div class="chart-core"><canvas id="equity" role="img" aria-label="Curva de saldo ao fim de cada pregão"></canvas></div>
+      <div class="chart-foot"><span id="chart-start"></span><span id="chart-end"></span></div>
+    </figure>
+    <section class="panel"><div class="section-title"><h2>Decisão e risco</h2></div><dl id="decision"></dl></section>
+  </div>
+  <section class="panel section" id="ranking">
+    <div class="section-title"><h2>Ranking de robustez</h2><p>Ordenado pelo percentil 5 na validação. P&L e drawdown usam o recorte final.</p></div>
+    <div class="table-wrap" tabindex="0" aria-label="Tabela de ranking"><table>
+      <thead><tr><th scope="col">Estratégia</th><th scope="col">P05</th><th scope="col">P&L líquido</th><th scope="col">Drawdown</th><th scope="col">Fator de lucro</th><th scope="col">Operações</th></tr></thead>
+      <tbody id="rank-rows"></tbody>
+    </table></div>
+  </section>
+  <section class="panel section" id="operacoes">
+    <div class="section-title"><h2>Operações simuladas</h2><p id="trade-caption"></p></div>
+    <div class="table-wrap" tabindex="0" aria-label="Tabela de operações"><table>
+      <thead><tr><th scope="col">Entrada (Brasília)</th><th scope="col">Lado</th><th scope="col">Preço</th><th scope="col">Saída</th><th scope="col">Motivo da saída</th><th scope="col">P&L líquido</th></tr></thead>
+      <tbody id="trade-rows"></tbody>
+    </table></div>
+  </section>
+  <div class="audit-grid section" id="auditoria">
+    <section class="panel"><div class="section-title"><h2>Estado dos agentes</h2></div><ul class="agent-list" id="agents"></ul></section>
+    <div>
+      <section class="panel"><div class="section-title"><h2>Vetos e custos</h2></div><dl id="risk"></dl></section>
+      <section class="panel section"><div class="section-title"><h2>Proveniência</h2></div><div class="source" id="source"></div></section>
+    </div>
+  </div>
+</main>
+<script id="report" type="application/json">__REPORT_JSON__</script>
+<script>
+  'use strict';
+  const report = JSON.parse(document.getElementById('report').textContent);
+  const byId = id => document.getElementById(id);
+  const set = (id, value) => { byId(id).textContent = value; };
+  const money = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
+  const decimal = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:2});
+  const timestamp = new Intl.DateTimeFormat('pt-BR', {timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
+  const brl = value => money.format(value);
+  const number = value => value == null ? '—' : decimal.format(value);
+  const pct = value => `${number(value)}%`;
+  const human = value => value.replaceAll('_', ' ');
+  const dateLabel = iso => iso.slice(0, 10).split('-').reverse().join('/');
+  const build = (tag, value) => {
+    const element = document.createElement(tag);
+    if (value !== undefined) element.textContent = value;
+    return element;
+  };
+  const fact = (title, value) => {
+    const row = build('div'); row.className = 'fact';
+    row.append(build('dt', title), build('dd', value)); return row;
+  };
+  const sign = value => value > 0 ? 'positive' : value < 0 ? 'negative' : '';
+  const labels = report.strategies;
+  const rankings = [...report.ranking, {key:'caixa', score_p05:0}].sort((a,b) => b.score_p05 - a.score_p05);
+  const eligibility = {synthetic:'Dados sintéticos', previously_seen:'Histórico já consultado', declared_unseen:'Período declarado inédito', freshness_undeclared:'Ineditismo sem declaração'};
+  const lastPeriod = report.periods.holdout;
+  const strategy = byId('strategy');
+  const profile = byId('profile');
+  let displayed;
+  for (const key of Object.keys(report.holdout)) {
+    const item = build('option', labels[key]); item.value = key; strategy.append(item);
+  }
+  strategy.value = report.challenger === 'caixa' ? report.ranking[0].key : report.challenger;
+  set('market', `${report.instrument.symbol} / ${report.instrument.venue} / ${report.instrument.currency}`);
+  set('range', `${dateLabel(lastPeriod.start)} a ${dateLabel(lastPeriod.end)} · ${lastPeriod.sessions} pregões no recorte final · ${report.data_resolution}`);
+  set('quote', `${number(report.quote.price)} pts`);
+  set('quote-date', `${timestamp.format(new Date(report.quote.at))} · abertura ${report.quote.regime}`);
+  set('eligibility', `${eligibility[report.holdout_eligibility] ?? 'Origem sem classificação'} · somente pesquisa`);
+  byId('source').append(build('p', report.provenance.source), build('p', report.provenance.license),
+    build('p', report.provenance.price_basis ?? `Semente ${report.provenance.seed}`));
+  for (const hash of report.provenance.csv_sha256 ?? [report.provenance.archive_sha256 ?? report.provenance.sha256]) {
+    if (hash) byId('source').append(build('p', `SHA-256 ${hash}`));
+  }
+  for (const [agent, state] of Object.entries(report.agents)) {
+    const item = build('li');
+    const detail = build('small', state);
+    if (state.startsWith('Bloqueado')) detail.className = 'blocked';
+    item.append(build('strong', agent), detail); byId('agents').append(item);
+  }
+
+  function chart() {
+    const canvas = byId('equity');
+    const bounds = canvas.getBoundingClientRect();
+    const scale = window.devicePixelRatio || 1;
+    canvas.width = Math.round(bounds.width * scale); canvas.height = Math.round(bounds.height * scale);
+    const ctx = canvas.getContext('2d'); ctx.scale(scale, scale);
+    const path = [report.risk_policy.initial_cash, ...displayed.daily.map(day => day.end_equity)];
+    const lo = Math.min(...path), hi = Math.max(...path);
+    const pad = Math.max((hi - lo) * .08, 1);
+    const left = 74, right = bounds.width - 12, top = 12, bottom = bounds.height - 13;
+    const y = value => bottom - (bottom - top) * (value - lo + pad) / (hi - lo + 2 * pad);
+    const x = i => left + (right - left) * i / (path.length - 1);
+    ctx.font = '11px Consolas, monospace';
+    for (let n = 0; n <= 4; n++) {
+      const level = lo - pad + n * (hi - lo + 2 * pad) / 4;
+      ctx.strokeStyle = '#2b4037'; ctx.beginPath(); ctx.moveTo(left, y(level)); ctx.lineTo(right, y(level)); ctx.stroke();
+      ctx.fillStyle = '#a7bbb3'; ctx.fillText(decimal.format(Math.round(level)), 6, y(level) + 4);
+    }
+    ctx.beginPath(); path.forEach((value, i) => { if (i) ctx.lineTo(x(i), y(value)); else ctx.moveTo(x(i), y(value)); });
+    ctx.lineWidth = 2; ctx.strokeStyle = '#bef975'; ctx.stroke();
+    ctx.lineTo(right, bottom); ctx.lineTo(left, bottom); ctx.closePath();
+    const shade = ctx.createLinearGradient(0, top, 0, bottom);
+    shade.addColorStop(0,'#bef97538'); shade.addColorStop(1,'#bef97500'); ctx.fillStyle = shade; ctx.fill();
+    canvas.setAttribute('aria-label', `Curva de saldo. Inicial ${brl(path[0])}. Mínimo ${brl(lo)}. Máximo ${brl(hi)}. Final ${brl(path.at(-1))}.`);
+  }
+
+  function refresh() {
+    const key = strategy.value;
+    displayed = report.holdout[key][profile.value];
+    const risk = report.risk_policy;
+    set('chart-caption', `${labels[key]} · fechamento diário em BRL`);
+    set('chart-start', dateLabel(lastPeriod.start)); set('chart-end', dateLabel(lastPeriod.end));
+    set('balance', brl(displayed.daily.at(-1).end_equity));
+    set('pnl', brl(displayed.net_pnl)); byId('pnl').className = sign(displayed.net_pnl);
+    set('dd', pct(displayed.max_drawdown_pct)); set('pf', number(displayed.profit_factor));
+    byId('decision').replaceChildren(fact('Campeão', labels[report.champion]),
+      fact('Desafiante selecionado', report.challenger === 'caixa' ? 'Nenhum' : labels[report.challenger]),
+      fact('Risco por operação', brl(risk.trade_loss)), fact('Limite do dia', brl(risk.daily_loss)),
+      fact('Limite semanal', risk.weekly_loss == null ? 'Desativado' : brl(risk.weekly_loss)),
+      fact('Kill switch', risk.kill_switch ? 'Ligado' : 'Desligado'), fact('Exposição', pct(displayed.exposure_pct)),
+      fact('Expectância por operação', displayed.performance.expectancy_per_trade == null ? '—' : brl(displayed.performance.expectancy_per_trade)));
+    const rankRows = rankings.map(item => {
+      const row = build('tr');
+      if (item.key === key) row.dataset.selected = '';
+      const name = build('td'); const button = build('button', labels[item.key]); button.type = 'button'; button.className = 'choose';
+      button.setAttribute('aria-pressed', String(item.key === key));
+      button.addEventListener('click', () => { strategy.value = item.key; refresh(); });
+      name.append(button);
+      const result = report.holdout[item.key][profile.value];
+      const pnl = build('td', brl(result.net_pnl)); pnl.className = sign(result.net_pnl);
+      row.append(name, build('td', number(item.score_p05)), pnl, build('td', pct(result.max_drawdown_pct)),
+        build('td', number(result.profit_factor)), build('td', number(result.trades))); return row;
+    });
+    byId('rank-rows').replaceChildren(...rankRows);
+    const ledger = displayed.position_ledger ?? [];
+    set('trade-caption', `Entrada por ${labels[key]} · ${number(ledger.length)} operações no relatório; até 50 mais recentes abaixo.`);
+    const trades = ledger.slice(-50).reverse().map(trade => {
+      const row = build('tr');
+      const pnl = build('td', brl(trade.net_pnl)); pnl.className = sign(trade.net_pnl);
+      row.append(build('td', timestamp.format(new Date(trade.entry.timestamp))),
+        build('td', trade.entry.side === 'buy' ? 'Compra' : 'Venda'), build('td', number(trade.entry.price)),
+        build('td', number(trade.exit.price)), build('td', human(trade.exit_reason)), pnl); return row;
+    });
+    if (!trades.length) {
+      const row = build('tr'), cell = build('td', 'Sem operações neste recorte e perfil.');
+      cell.colSpan = 6; cell.className = 'empty'; row.append(cell); trades.push(row);
+    }
+    byId('trade-rows').replaceChildren(...trades);
+    const costs = report.execution_profiles[profile.value];
+    byId('risk').replaceChildren(fact('Corretagem e emolumentos', brl(displayed.commissions)),
+      fact('Spread e deslizamento estimados', brl(displayed.price_friction_brl)),
+      fact('Atraso simulado', `${costs.delay} min`),
+      ...Object.entries(displayed.rejections).map(([reason, count]) => fact(human(reason), number(count))));
+    chart();
+  }
+
+  strategy.addEventListener('change', refresh);
+  profile.addEventListener('change', refresh);
+  new ResizeObserver(chart).observe(byId('equity'));
+  refresh();
+</script>
+</body>
+</html>

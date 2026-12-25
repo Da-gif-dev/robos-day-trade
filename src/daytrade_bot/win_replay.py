@@ -4,29 +4,32 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 from typing import Sequence
 
 from .domain import Fill, Side
-from .market_data import Session, SessionSpec
+from .instruments import WIN, Costs
+from .market_data import Session
 from .replay import AuditAgent, RoundTrip, SessionAudit
 from .strategies.masuda import AGENTS, TICK, Features, Signal, aggregate
 from .strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures
+from .strategies.win_baselines import BASELINE_AGENTS
 from .strategies.win_structure import FILTERED_CHOCH_AGENTS, STRUCTURE_AGENTS, StructureFeatures
 from .strategies.win_tutorials import (
     FILTERED_TUTORIAL_AGENTS, KELTNER_TUTORIAL_AGENTS, OPENING_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS,
     REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures,
 )
+from .win_risk import LEGACY_WIN_RISK, WinRiskPolicy
 
-WINDOW = SessionSpec(start=time(9), end=time(17))
-REAL_PER_TICK = 1
-INITIAL_CASH = 25_000.0
-EQUITY_FLOOR = 5_000.0
-MAX_NOTIONAL = 100_000
-TRADE_RISK = 160
-DAILY_LOSS = 250
-MAX_TRADES = 4
-MAX_CHASE_TICKS = 20
+WINDOW = WIN.research_session
+REAL_PER_TICK = WIN.tick_value
+INITIAL_CASH = LEGACY_WIN_RISK.initial_cash
+EQUITY_FLOOR = LEGACY_WIN_RISK.equity_floor
+MAX_NOTIONAL = LEGACY_WIN_RISK.max_notional
+TRADE_RISK = LEGACY_WIN_RISK.trade_loss
+DAILY_LOSS = LEGACY_WIN_RISK.daily_loss
+MAX_TRADES = LEGACY_WIN_RISK.max_trades
+MAX_CHASE_TICKS = LEGACY_WIN_RISK.max_chase_ticks
 CONTEXT_MINUTES = 30
 TREND_EFFICIENCY = 0.25
 RANGE_EFFICIENCY = 0.30
@@ -36,13 +39,6 @@ CONTEXT = {
     "hilo_vwap_bandas": "reverter", "martelo_fibonacci": "reverter", "engolfo": "reverter",
     "williams_91": "reverter", "retorno_media": "lateral",
 }
-
-
-@dataclass(frozen=True, slots=True)
-class Costs:
-    slip_ticks: int
-    fee_per_side: float
-    delay: int
 
 
 BASE = Costs(1, 0.50, 0)
@@ -112,11 +108,16 @@ def prepare(
     signal_minutes: int | None = None, tutorials: bool = False, filtered_tutorials: bool = False,
     pattern_tutorials: bool = False, reversal_tutorials: bool = False, opening_tutorials: bool = False,
     keltner_tutorials: bool = False, structure_tutorials: bool = False, choch_tutorials: bool = False,
+    baselines: bool = False,
 ) -> tuple[PreparedDay, ...]:
     structure_tutorials = structure_tutorials or choch_tutorials
     tutorials = (tutorials or filtered_tutorials or pattern_tutorials or reversal_tutorials
                  or opening_tutorials or keltner_tutorials or structure_tutorials)
     agents = TUTORIAL_AGENTS if tutorials else REFINED_AGENTS if refined else AGENTS
+    if baselines:
+        if tutorials or refined or contextual or signal_minutes is not None:
+            raise ValueError("os baselines têm periodicidades e regras próprias")
+        agents = BASELINE_AGENTS
     if filtered_tutorials:
         agents = (*agents, *FILTERED_TUTORIAL_AGENTS)
     if pattern_tutorials:
@@ -177,8 +178,8 @@ def entry_reference(order: Pending, price: Prices, costs: Costs) -> tuple[int, b
         level = ticks(signal.limit)
         side = signal.direction
         extreme = price.low if side > 0 else price.high
-        if side * (level - extreme) >= costs.slip_ticks:
-            return level, side * (level - price.opening) < costs.slip_ticks
+        if side * (level - extreme) >= costs.price_ticks:
+            return level, side * (level - price.opening) < costs.price_ticks
         return None
     if signal.trigger is None:
         return price.opening, False
@@ -193,27 +194,28 @@ def entry_reference(order: Pending, price: Prices, costs: Costs) -> tuple[int, b
 
 def open_position(
     order: Pending, raw: int, stamp: datetime, starting_cash: float, cash: float, costs: Costs,
+    *, risk: WinRiskPolicy = LEGACY_WIN_RISK, week_open: float | None = None,
 ) -> tuple[Position | None, str]:
     signal = order.signal
     direction = signal.direction
-    entry = raw if signal.limit is not None else raw + direction * costs.slip_ticks
+    entry = raw if signal.limit is not None else raw + direction * costs.price_ticks
     stop = math.floor(signal.stop / TICK) if direction > 0 else math.ceil(signal.stop / TICK)
     if signal.target is None:
         target = entry + direction * math.ceil(direction * (entry - stop) * signal.reward_risk)
     else:
         target = math.floor(signal.target / TICK) if direction > 0 else math.ceil(signal.target / TICK)
-    loss = (direction * (entry - stop) + costs.slip_ticks) * REAL_PER_TICK + 2 * costs.fee_per_side
-    gain = (direction * (target - entry) - costs.slip_ticks) * REAL_PER_TICK - 2 * costs.fee_per_side
-    if abs(raw - order.reference) > MAX_CHASE_TICKS:
+    loss = (direction * (entry - stop) + costs.price_ticks) * REAL_PER_TICK + 2 * costs.fee
+    gain = (direction * (target - entry) - costs.price_ticks) * REAL_PER_TICK - 2 * costs.fee
+    if abs(raw - order.reference) > risk.max_chase_ticks:
         return None, "gap_ou_preco_distante"
     if min(stop, target, entry) <= 0 or direction * (raw - stop) <= 0 or gain <= 0:
         return None, "stop_ou_alvo_invalido_apos_execucao"
-    if loss > min(TRADE_RISK, DAILY_LOSS + cash - starting_cash) or gain < 0.75 * loss:
-        return None, "limite_de_risco_ou_retorno"
-    if cash < EQUITY_FLOOR + loss or entry * REAL_PER_TICK > MAX_NOTIONAL:
-        return None, "piso_de_patrimonio_ou_nocional"
-    fill = Fill(stamp, "WIN", Side.BUY if direction > 0 else Side.SELL,
-                1, entry * TICK, costs.fee_per_side, -costs.fee_per_side)
+    veto = risk.veto(loss=loss, gain=gain, cash=cash, day_open=starting_cash,
+                     week_open=starting_cash if week_open is None else week_open, notional=entry * REAL_PER_TICK)
+    if veto:
+        return None, veto
+    fill = Fill(stamp, WIN.symbol, Side.BUY if direction > 0 else Side.SELL,
+                1, entry * TICK, costs.fee, -costs.fee)
     return Position(fill, direction, entry, stop, target), "accepted"
 
 
@@ -236,32 +238,39 @@ def exit_reference(position: Position, price: Prices, intrabar_entry: bool) -> t
 
 def close_position(position: Position, raw: int, stamp: datetime, reason: str, costs: Costs) -> RoundTrip:
     side = position.direction
-    exit_tick = raw - side * costs.slip_ticks
+    exit_tick = raw - side * costs.price_ticks
     pnl = side * (exit_tick - position.entry) * REAL_PER_TICK
     fill = Fill(stamp, position.fill.symbol, Side.SELL if side > 0 else Side.BUY, 1,
-                exit_tick * TICK, costs.fee_per_side, pnl - costs.fee_per_side)
-    return RoundTrip(position.fill, fill, reason, pnl - 2 * costs.fee_per_side)
+                exit_tick * TICK, costs.fee, pnl - costs.fee)
+    return RoundTrip(position.fill, fill, reason, pnl - 2 * costs.fee)
 
 
-def run(days: Sequence[PreparedDay], key: str, costs: Costs, *, contextual: bool = False) -> AuditAgent:
-    return run_schedule(days, (key,) * len(days), costs, contextual=contextual)
+def run(
+    days: Sequence[PreparedDay], key: str, costs: Costs, *, contextual: bool = False,
+    risk: WinRiskPolicy = LEGACY_WIN_RISK,
+) -> AuditAgent:
+    return run_schedule(days, (key,) * len(days), costs, contextual=contextual, risk=risk)
 
 
 def run_schedule(
     days: Sequence[PreparedDay], choices: Sequence[str | None], costs: Costs, *,
-    contextual: bool = False, earliest_signal: int = 0,
+    contextual: bool = False, earliest_signal: int = 0, risk: WinRiskPolicy = LEGACY_WIN_RISK,
 ) -> AuditAgent:
     minutes_by_key = {agent.key: agent.minutes for agent in (
         *AGENTS, *TUTORIAL_AGENTS, *FILTERED_TUTORIAL_AGENTS, *PATTERN_TUTORIAL_AGENTS,
         *REVERSAL_TUTORIAL_AGENTS, *OPENING_TUTORIAL_AGENTS, *KELTNER_TUTORIAL_AGENTS, *STRUCTURE_AGENTS,
-        *FILTERED_CHOCH_AGENTS,
+        *FILTERED_CHOCH_AGENTS, *BASELINE_AGENTS,
     )}
-    audit = AuditAgent(INITIAL_CASH)
-    cash = INITIAL_CASH
+    audit = AuditAgent(risk.initial_cash)
+    cash = week_open = risk.initial_cash
+    week = None
     for day, key in zip(days, choices, strict=True):
         if audit.sessions and day.session.day <= audit.sessions[-1].day:
             raise ValueError("sessão repetida ou fora de ordem no replay WIN")
         starting_cash = cash
+        iso_year, iso_week, _ = day.session.day.isocalendar()
+        if week != (iso_year, iso_week):
+            week, week_open = (iso_year, iso_week), cash
         prior_trades = len(audit.trades)
         position: Position | None = None
         pending: Pending | None = None
@@ -271,8 +280,11 @@ def run_schedule(
         last_index = len(day.prices) - 1
         audit.bars += len(day.prices)
         for i, price in enumerate(day.prices):
-            stopped = cash - starting_cash <= -DAILY_LOSS
-            if position is None and (stopped or len(audit.trades) - prior_trades >= MAX_TRADES):
+            stopped = risk.halt(cash=cash, day_open=starting_cash, week_open=week_open,
+                                trades=len(audit.trades) - prior_trades)
+            if position is None and stopped:
+                if risk != LEGACY_WIN_RISK and any(minute >= i for minute in signals):
+                    audit.reject(stopped)
                 break
             if not signals and position is None:
                 break
@@ -303,7 +315,8 @@ def run_schedule(
                             pending = None
                     if entry is not None:
                         raw, intrabar_entry = entry
-                        position, reason = open_position(pending, raw, timestamp, starting_cash, cash, costs)
+                        position, reason = open_position(pending, raw, timestamp, starting_cash, cash, costs,
+                                                         risk=risk, week_open=week_open)
                         if position is None:
                             audit.reject(reason)
                         pending = None
@@ -313,7 +326,7 @@ def run_schedule(
             audit.exposed_bars += 1
             direction = position.direction
             if not intrabar_entry:
-                audit.mark(cash + direction * (price.opening - position.entry) * REAL_PER_TICK - costs.fee_per_side)
+                audit.mark(cash + direction * (price.opening - position.entry) * REAL_PER_TICK - costs.fee)
             decision = exit_reference(position, price, intrabar_entry)
             if decision is None and i == last_index:
                 decision = price.close, "fim_da_janela"
@@ -327,11 +340,11 @@ def run_schedule(
                 position = None
             else:
                 adverse = price.low if direction > 0 else price.high
-                audit.mark(cash + direction * (adverse - position.entry) * REAL_PER_TICK - costs.fee_per_side)
+                audit.mark(cash + direction * (adverse - position.entry) * REAL_PER_TICK - costs.fee)
         if position is not None:
             raise RuntimeError("posição WIN aberta após a janela simulada")
         net = math.fsum(trade.net_pnl for trade in audit.trades[prior_trades:])
         if not math.isclose(cash, starting_cash + net, abs_tol=1e-6, rel_tol=0):
             raise RuntimeError("caixa WIN divergiu dos negócios simulados")
-        audit.sessions.append(SessionAudit(day.session.day, net, cash, net <= -DAILY_LOSS))
+        audit.sessions.append(SessionAudit(day.session.day, net, cash, net <= -risk.daily_loss))
     return audit

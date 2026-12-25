@@ -34,8 +34,8 @@ def period(sessions: Sequence[Session]) -> dict[str, str | int]:
             "sessions": len(sessions)}
 
 
-def bootstrap_mean_interval(pnl: Sequence[float], seed: int = 731) -> tuple[float, float]:
-    """Intervalo empírico por blocos móveis de até cinco sessões."""
+def bootstrap_mean_samples(pnl: Sequence[float], seed: int = 731) -> list[float]:
+    """Médias ordenadas de reamostragens por blocos móveis de até cinco sessões."""
     rng = random.Random(seed)
     size = len(pnl)
     block_size = min(5, size)
@@ -47,6 +47,11 @@ def bootstrap_mean_interval(pnl: Sequence[float], seed: int = 731) -> tuple[floa
             draw.extend(pnl[start:start + block_size])
         samples.append(fmean(draw[:size]))
     samples.sort()
+    return samples
+
+
+def bootstrap_mean_interval(pnl: Sequence[float], seed: int = 731) -> tuple[float, float]:
+    samples = bootstrap_mean_samples(pnl, seed)
     return samples[49], samples[1949]
 
 

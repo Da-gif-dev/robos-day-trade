@@ -9,7 +9,7 @@
 | P1 · Validação | Executar período inédito, sensibilidade e auditoria de seleção | A versão fica congelada antes do teste final. Guardar todas as candidatas e custos. |
 | P1 · Risk and Execution | Unificar desenho de veto independente para paper e realizar testes de falha | Perda diária/semanal, drawdown, ordens, kill switch, rejeições, preenchimentos parciais e reconciliação rastreados. |
 | P2 · Multiagent Intelligence | Definir contrato de sinal, governança de conflitos e regime probabilístico | Dado disponível no tempo, probabilidades calibradas e comparação com critérios simples. |
-| P2 · Dashboard | Visão de leitura dos relatórios e do estado da fila | Rotular histórico, replay e paper separadamente, com origem, versão e timestamps. |
+| P2 · Dashboard | Painel local histórico e sintético do QuantDesk disponível. Telemetria da fila e paper externo aguardam integração. | Rotular histórico, replay e paper separadamente, com origem, versão e timestamps. [Painel](QUANTDESK.md). |
 | P3 · Paper Trading e auditoria | Reconciliação com Profit ou adaptador paper autorizado e revisão independente | Reproduzir ordens em cenários distintos, verificar divergências e invariantes e documentar suspensões. |
 
 ML depende de dados com tempos de disponibilidade e validação causal. A primeira comparação deve usar um modelo simples, como regressão logística calibrada, antes de árvores, boosting ou modelos probabilísticos de regime. Uma decisão sobre persistência de ordens e arquitetura de streaming precisa de volume, licença e escopo de paper estabelecidos.
