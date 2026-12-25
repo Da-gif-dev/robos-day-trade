@@ -3,7 +3,7 @@ import io
 import tempfile
 import unittest
 from collections import Counter
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from daytrade_bot.win_intake import expected_sessions, normalize
@@ -11,11 +11,11 @@ from daytrade_bot.win_replay import WINDOW
 
 
 class WinIntakeTest(unittest.TestCase):
-    def write_prints(self, path, *, missing_date=None, skip_minute=False, wrong_contract=False):
+    def write_prints(self, path, *, missing_date=None, skip_minute=False, wrong_contract=False, block="confirmation"):
         with path.open("w", newline="", encoding="utf-8") as out:
             writer = csv.writer(out)
             writer.writerow(("timestamp", "symbol", "price", "quantity"))
-            for index, (day, symbol) in enumerate(expected_sessions().items()):
+            for index, (day, symbol) in enumerate(expected_sessions(block).items()):
                 if day == missing_date:
                     continue
                 if wrong_contract and index == 0:
@@ -53,5 +53,21 @@ class WinIntakeTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incompleta|lacuna"):
                 normalize((path,))
             self.write_prints(path, wrong_contract=True)
+            with self.assertRaisesRegex(ValueError, "vencimento"):
+                normalize((path,))
+
+    def test_renko_prior_calendar_and_intake_are_separate_from_confirmation(self):
+        calendar = expected_sessions("renko-prior")
+        self.assertEqual(Counter(calendar.values()), {"WINV25": 29, "WINZ25": 31})
+        self.assertEqual((min(calendar), max(calendar)), (date(2025, 9, 5), date(2025, 11, 28)))
+        self.assertEqual(calendar[date(2025, 10, 15)], "WINV25")
+        self.assertEqual(calendar[date(2025, 10, 16)], "WINZ25")
+        self.assertNotIn(date(2025, 11, 20), calendar)
+        self.assertTrue(calendar.keys().isdisjoint(expected_sessions()))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "prior.csv"
+            self.write_prints(path, block="renko-prior")
+            _, report = normalize((path,), block="renko-prior")
+            self.assertEqual((report["block"], report["sessions"], report["m1_rows"]), ("renko-prior", 60, 28_800))
             with self.assertRaisesRegex(ValueError, "vencimento"):
                 normalize((path,))

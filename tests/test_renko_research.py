@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 
 from daytrade_bot.renko_research import PROFILES, TickReplay, TradePrint, replay
 from daytrade_bot.strategies.renko import Brick, PullbackRenko, RenkoBuilder
+from daytrade_bot.win_calendar import CONFIRMATION, RENKO_PRIOR
 from daytrade_bot.win_replay import WINDOW
 
 
@@ -166,6 +167,21 @@ class RenkoResearchTest(unittest.TestCase):
         self.assertEqual(selection["selected"], "caixa")
         self.assertFalse(result["chronological"]["holdout_coverage_ok"])
         self.assertEqual(result["status"], "research_only")
+
+    def test_reserved_replay_blocks_missing_prior_dates_before_freeze(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "ticks.csv"
+            lock = Path(folder) / "ticks.selection.json"
+            with path.open("w", encoding="utf-8", newline="") as out:
+                writer = csv.writer(out)
+                writer.writerow(("timestamp", "symbol", "price", "quantity"))
+                for day, symbol in ((RENKO_PRIOR.first, "WINV25"), (CONFIRMATION.first, "WING26")):
+                    stamp = datetime.combine(day, WINDOW.start, WINDOW.tz)
+                    writer.writerow((stamp.isoformat(), symbol, 150_000, 1))
+            with self.assertRaisesRegex(ValueError, "fora do calendário reservado"):
+                replay((path,), "synthetic", holdout_start=CONFIRMATION.first, fresh_after=RENKO_PRIOR.last,
+                       selection_path=lock, reserved_q1=True)
+            self.assertFalse(lock.exists())
 
 
 if __name__ == "__main__":

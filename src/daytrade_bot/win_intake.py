@@ -1,4 +1,4 @@
-"""Verifica os 60 pregões reservados do WIN e deriva M1 dos negócios recebidos."""
+"""Verifica um bloco reservado do WIN e deriva M1 dos negócios recebidos."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import argparse
 import csv
 import hashlib
 import json
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from io import StringIO
 from itertools import groupby
 from pathlib import Path
@@ -17,19 +17,16 @@ from .domain import Candle
 from .market_data import MarketDataAgent
 from .renko_research import MAX_CSV_FILES, TradePrint, read_prints
 from .strategies.masuda import TICK
+from .win_calendar import BLOCKS, PLAN
 from .win_replay import WINDOW
 
-FIRST = date(2026, 1, 2)
-LAST = date(2026, 3, 31)
-ROLL = date(2026, 2, 19)
-EXCLUSIONS = frozenset({date(2026, 2, day) for day in (16, 17, 18)})
 HEADER = ("timestamp", "open", "high", "low", "close", "volume")
 
 
-def expected_sessions() -> dict[date, str]:
-    dates = (FIRST + timedelta(days=n) for n in range((LAST - FIRST).days + 1))
-    return {day: "WING26" if day < ROLL else "WINJ26" for day in dates
-            if day.weekday() < 5 and day not in EXCLUSIONS}
+def expected_sessions(block: str = "confirmation") -> dict[date, str]:
+    if block not in BLOCKS:
+        raise ValueError("bloco de aquisição desconhecido")
+    return BLOCKS[block].sessions()
 
 
 def ordered_prints(paths: Sequence[Path], hashes: list[str],
@@ -50,10 +47,10 @@ def minute_stamp(trade: TradePrint) -> datetime:
     return trade.timestamp.replace(second=0, microsecond=0)
 
 
-def normalize(paths: Sequence[Path]) -> tuple[bytes, dict]:
+def normalize(paths: Sequence[Path], *, block: str = "confirmation") -> tuple[bytes, dict]:
     if not 1 <= len(paths) <= MAX_CSV_FILES:
         raise ValueError(f"informe de um a {MAX_CSV_FILES} arquivos de negócios")
-    calendar = expected_sessions()
+    calendar = expected_sessions(block)
     hashes = []
     trades_by_day: dict[date, int] = {}
     candles = []
@@ -79,7 +76,8 @@ def normalize(paths: Sequence[Path]) -> tuple[bytes, dict]:
         for bar in candles:
             writer.writerow((bar.timestamp.isoformat(), bar.open, bar.high, bar.low, bar.close, bar.volume))
         payload = out.getvalue().encode("utf-8")
-    return payload, {"session_start": FIRST, "session_end": LAST, "sessions": len(calendar), "m1_rows": len(candles),
+    return payload, {"plan": PLAN, "block": block, "session_start": min(calendar), "session_end": max(calendar),
+                     "sessions": len(calendar), "m1_rows": len(candles),
                      "trades_by_session": [{"date": day.isoformat(), "symbol": contract, "trades": trades_by_day[day]}
                                            for day, contract in calendar.items()],
                      "trades_csv_sha256": hashes, "m1_csv_sha256": hashlib.sha256(payload).hexdigest()}
@@ -87,15 +85,28 @@ def normalize(paths: Sequence[Path]) -> tuple[bytes, dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--csv", action="append", type=Path, required=True, help="negócios por vencimento, em ordem")
-    parser.add_argument("--m1", type=Path, required=True, help="novo caminho para o CSV M1")
-    parser.add_argument("--source", required=True, help="fornecedor e direito de uso declarados pelo operador")
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--plan", action="store_true", help="lista datas e vencimentos esperados, sem ler preços")
+    inputs.add_argument("--csv", action="append", type=Path, help="negócios por vencimento, em ordem")
+    parser.add_argument("--block", choices=tuple(BLOCKS), default="confirmation")
+    parser.add_argument("--m1", type=Path, help="novo caminho para o CSV M1")
+    parser.add_argument("--source", help="fornecedor e direito de uso declarados pelo operador")
     args = parser.parse_args()
     try:
+        if args.plan:
+            if args.m1 or args.source:
+                raise ValueError("--plan lista o calendário sem parâmetros de importação")
+            calendar = expected_sessions(args.block)
+            print(json.dumps({"plan": PLAN, "block": args.block, "sessions": len(calendar),
+                              "dates": [{"date": day.isoformat(), "symbol": symbol} for day, symbol in calendar.items()]},
+                             ensure_ascii=False, indent=2))
+            return
+        if not args.m1 or not args.source:
+            raise ValueError("informe --m1 e --source para importar os negócios")
         if args.m1.suffix.lower() != ".csv" or args.m1.exists():
             raise ValueError("escolha um novo caminho CSV para o M1 normalizado")
         source = provenance_label(args.source)
-        payload, report = normalize(args.csv)
+        payload, report = normalize(args.csv, block=args.block)
         args.m1.parent.mkdir(parents=True, exist_ok=True)
         with args.m1.open("xb") as output:
             output.write(payload)

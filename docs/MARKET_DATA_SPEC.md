@@ -23,3 +23,13 @@ python -m daytrade_bot.win_intake --csv data/wing26-trades.csv --csv data/winj26
 ```
 
 Passe os arquivos em ordem. Divida os arquivos maiores que 256 MiB em partes cronológicas com cabeçalho. O M1 alimenta os replays de 2 e 5 minutos. Os arquivos de negócios alimentam o Renko 6R. A presença de todos os minutos comprova cobertura da grade, enquanto a completude dos negócios e a licença dependem da proveniência. Os blocos anteriores de desenvolvimento e validação continuam necessários.
+
+Para a seleção do Renko 6R há um segundo bloco fixado em WINV25 e WINZ25 de 05/09 a 28/11/2025. Use `--plan` para exportar as datas e os contratos esperados de cada bloco. A saída de importação separa o bloco anterior do reservado e inclui os hashes de ambos os formatos. [Plano de aquisição](WIN_FONTES_INEDITAS.md#plano-de-aquisição-para-o-renko-6r).
+
+```powershell
+python -m daytrade_bot.win_intake --block renko-prior --plan
+python -m daytrade_bot.win_intake --block confirmation --plan
+python -m daytrade_bot.win_intake --block renko-prior `
+  --csv data/winv25-trades.csv --csv data/winz25-trades.csv `
+  --source 'Fornecedor e licença de pesquisa' --m1 data/win-renko-prior-m1.csv
+```

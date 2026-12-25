@@ -61,3 +61,20 @@ O comando `win_intake` verifica os 60 dias e gera M1 da mesma fonte de negócios
 | Tryd | A documentação indica repositório manual para os pregões com mais de seis meses. O destino oficial devolveu `AccessDenied` nesta consulta. O formato documentado é uma gravação para abrir no Workspace do Tryd. [Replay de Mercado](https://ajuda.tryd.com.br/hc/pt-br/articles/10255216049563-Replay-de-Mercado). |
 
 O recorte de 02/01 a 31/03/2026 permanece pré-definido e foram confirmados **0 de 60 pregões com arquivos autorizados de negócios**. A especificação para aquisição continua sendo 31 pregões WING26 e 29 WINJ26, com cada negócio sequenciado, hora com precisão pelo menos de milissegundos quando disponível, preço em pontos sem ajuste e quantidade em contratos. A entrega deve identificar o contrato e preservar a ordem entre negócios empatados no timestamp. Para selecionar o Renko 6R, é necessário também o bloco anterior de pelo menos 60 pregões do mesmo tipo. Dados e operações detalhadas ficam locais. [Especificação de dados](MARKET_DATA_SPEC.md#verificar-os-60-pregões-reservados).
+
+## Plano de aquisição para o Renko 6R
+
+O bloco anterior usa os 60 pregões regulares até 28/11/2025. A rolagem foi fixada para a primeira sessão regular após o vencimento do contrato de outubro. O dia 20/11 está fora da grade pelo calendário de feriados. O bloco final preserva os 60 pregões de 2026 já reservados. A janela diária de pesquisa é 09h–17h, horário de Brasília. [Calendário B3 de 2025](https://www.b3.com.br/pt_br/noticias/calendario-de-feriados-2025.htm) · [Calendário B3 de 2026](https://www.b3.com.br/pt_br/noticias/calendario-de-negociacao-da-b3-confira-o-funcionamento-da-bolsa-em-2026.htm) · [Regra de vencimentos do WIN](https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/renda-variavel/mercado-de-acoes/futuro-de-ibovespa.htm).
+
+| Uso | Vencimento | Datas inclusive | Pregões |
+|---|---|---|---:|
+| Seleção do Renko | WINV25 | 05/09 a 15/10/2025 | 29 |
+| Seleção do Renko | WINZ25 | 16/10 a 28/11/2025 | 31 |
+| Confirmação reservada | WING26 | 02/01 a 13/02/2026 | 31 |
+| Confirmação reservada | WINJ26 | 19/02 a 31/03/2026 | 29 |
+
+O pedido ao fornecedor deve especificar negócios executados, identificador do vencimento individual, data e hora com fuso, preço em pontos sem ajuste, quantidade em contratos e identificador ou sequência original nos empates. Deve incluir o direito de pesquisa local, a indicação de lacunas e a possibilidade de separar por pregão. Os CSVs de M1 do BTG continuam disponíveis para comparações cronológicas em candles. A configuração Renko congelada requer o bloco anterior negócio a negócio.
+
+A busca por arquivos dos quatro vencimentos voltou a identificar ofertas comerciais da Nelogica, Portara e Tick Data. A oferta documenta a classe de dados. A disponibilidade exata por vencimento e os termos de uso dependem da entrega. Continuam **0/60** arquivos de pregão verificados em cada bloco. No ambiente acessível, o Profit Web exibiu a tela de login e o Chrome em execução não estava conectado ao controle de navegador. [Nelogica](https://ajuda.nelogica.com.br/hc/pt-br/articles/11169074066715-Introdu%C3%A7%C3%A3o-ao-produto-Base-Hist%C3%B3rica-de-Dados) · [Portara](https://portaracqg.com/futures/tto/win/) · [Tick Data](https://www.tickdata.com/historical-market-data-products/futures-data/available-futures-data/).
+
+O ensaio técnico dos dois blocos usou 120 sessões sintéticas. Cada bloco derivou 28.800 candles M1. O replay local percorreu 12 configurações M2/M5 com dois perfis de custos e o Renko 6R conferiu formação de tijolos, 60 sessões anteriores e 60 reservadas. Essa execução confirma o encadeamento dos arquivos e o congelamento. A validação de mercado e a comparação com o Profit seguem pendentes. [Comandos](MARKET_DATA_SPEC.md#verificar-os-60-pregões-reservados) · [Replay Renko](RENKO_WIN.md).

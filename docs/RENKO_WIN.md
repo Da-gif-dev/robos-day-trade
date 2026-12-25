@@ -43,6 +43,17 @@ Cada bloco precisa de pelo menos 60 sessões, com observações até 09h05 e a p
 
 ## Comparação com Profit
 
+Para o teste reservado, rode primeiro o validador de cada bloco de aquisição. O Renko exige as 120 datas e o vencimento correspondente com `--reserved-q1`. O programa confere a cobertura do bloco anterior antes de gravar a seleção e reiniciar o motor para 2026. O arquivo final também informa se a cobertura de 2026 foi suficiente. [Plano de aquisição](WIN_FONTES_INEDITAS.md#plano-de-aquisição-para-o-renko-6r).
+
+```powershell
+python -m daytrade_bot.renko_research --reserved-q1 `
+  --holdout-start 2026-01-02 --fresh-after 2025-11-28 `
+  --csv data/winv25-trades.csv --csv data/winz25-trades.csv `
+  --csv data/wing26-trades.csv --csv data/winj26-trades.csv `
+  --compare-slow-entry --compare-histogram --compare-alignment --compare-waves `
+  --source 'Fornecedor e licença de pesquisa' --report reports/renko-q1-2026.json --details
+```
+
 1. Abra o **Replay de Mercado** no Profit e use a conta **Simulador**. Para a janela de janeiro a março de 2026, a Nelogica orienta selecionar **WINFUT** e requisitar cada data. Registre o vencimento esperado e compare a série exibida com negócios de preço sem ajuste antes de usar o Replay como evidência de paridade. [Replay de Mercado](https://ajuda.nelogica.com.br/hc/pt-br/articles/360043469772-Replay-de-Mercado) · [Consulta de contratos vencidos](https://ajuda.nelogica.com.br/hc/pt-br/articles/56851077367835-Como-acessar-contratos-vencidos-de-Mini-%C3%8Dndice-e-Mini-D%C3%B3lar-no-Replay-de-Mercado).
 2. No Renko 6R, confira a origem do primeiro tijolo, os horários dos primeiros fechamentos, a primeira inversão e os valores das MME 21/72. Registre diferenças de alinhamento e aquecimento. Em seguida, confira o primeiro toque da MME 21, o negócio que qualificaria a ordem no modelo e as saídas OCO de 100/150 pontos.
 3. Depois de reconciliar gráficos e preenchimentos, aplique as regras congeladas a pregões recentes fora das pesquisas anteriores. Compare separadamente custos base e estresse, volume de operações e perdas máximas. Exija lucro líquido em ambos os cenários, pelo menos 30 operações por cenário e os critérios descritos no [protocolo](RESEARCH.md) antes de cogitar uma etapa seguinte.

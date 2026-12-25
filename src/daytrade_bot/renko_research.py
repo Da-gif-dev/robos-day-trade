@@ -21,6 +21,7 @@ from .monte_carlo import CandidatePath, MonteCarloAgent, MonteCarloConfig
 from .replay import AuditAgent, SessionAudit
 from .strategies.masuda import TICK
 from .strategies.renko import MID_TREND_PERIOD, WAVE_PERIODS, PullbackRenko, RenkoBuilder
+from .win_calendar import CONFIRMATION, PLAN, RENKO_PRIOR
 from .win_replay import (
     DAILY_LOSS, EQUITY_FLOOR, INITIAL_CASH, MAX_NOTIONAL, MAX_TRADES,
     REAL_PER_TICK, TRADE_RISK, WINDOW, Costs, Position, close_position, ticks,
@@ -209,10 +210,14 @@ def replay(
     compare_expiry: bool = False, compare_slow_entry: bool = False, compare_histogram: bool = False,
     compare_alignment: bool = False, compare_waves: bool = False,
     holdout_start: date | None = None, fresh_after: date | None = None,
-    selection_path: Path | None = None,
+    selection_path: Path | None = None, reserved_q1: bool = False,
 ) -> dict:
     if (holdout_start is None) != (fresh_after is None) or (holdout_start is None) != (selection_path is None):
         raise ValueError("informe juntos data inicial, último pregão consultado e caminho de seleção")
+    if reserved_q1 and holdout_start != CONFIRMATION.first:
+        raise ValueError("o teste reservado deve começar em 02/01/2026")
+    reserved = (RENKO_PRIOR.sessions() | CONFIRMATION.sessions()) if reserved_q1 else {}
+    calendar = iter(reserved.items())
     if holdout_start is not None:
         require_unseen_holdout(holdout_start, fresh_after)
         if selection_path.exists():
@@ -240,14 +245,22 @@ def replay(
     for day, feed in groupby(trades, key=lambda trade: trade.timestamp.date()):
         if coverage and day <= coverage[-1]["day"]:
             raise ValueError("datas repetidas ou fora de ordem nos arquivos de negócios")
+        first = next(feed)
+        if reserved_q1:
+            expected = next(calendar, None)
+            if expected != (day, first.symbol):
+                raise ValueError(f"pregão ou vencimento fora do calendário reservado: {day} {first.symbol}; esperado {expected}")
         if holdout_start is not None and day >= holdout_start and validation is None:
             if not coverage:
                 raise ValueError("forneça sessões de validação anteriores ao período final")
+            if reserved_q1 and not adequate_coverage(coverage):
+                raise ValueError("o bloco anterior reservado falhou na cobertura de negócios do Renko")
             validation = select_renko(engines, coverage)
             holdout_offset = len(coverage)
             write_json(selection_path, {
                 **validation, "source": source, "holdout_start": holdout_start, "unseen_after": fresh_after,
                 "validation_start": coverage[0]["day"], "validation_end": coverage[-1]["day"],
+                **({"reserved_plan": PLAN} if reserved_q1 else {}),
                 "profiles": {label: asdict(profile) for label, profile in PROFILES.items()},
                 "entry_ema_periods": {name: SLOW_ENTRY_PERIOD if name == "mme72_entry" else 21 for name in variants},
                 "momentum_filters": {name: "histogram_26_55_9" if name == "macd_histogram" else "macd_line_12_26"
@@ -259,7 +272,6 @@ def replay(
                 "stop_points": STOP_TICKS * TICK, "fixed_target_points": TARGET_TICKS * TICK,
             })
             engines = new_replays(variants)
-        first = next(feed)
         last = first
         max_gap = timedelta()
         prints_seen = bricks_seen = 0
@@ -301,6 +313,8 @@ def replay(
                                                              and last.timestamp.time() >= MAX_READ_TIME)})
     if not coverage:
         raise ValueError("sem negócios WIN na janela de 09:00 a 17:00")
+    if reserved_q1 and len(coverage) != len(reserved):
+        raise ValueError(f"calendário reservado incompleto: {len(coverage)} de {len(reserved)} pregões")
     if holdout_start is not None and validation is None:
         raise ValueError("nenhuma sessão atingiu a data inicial do período final")
     results = summarize_replays(engines, details=details)
@@ -309,6 +323,7 @@ def replay(
         "unit_of_exposure": "fraction_of_trade_prints", "coverage": coverage,
         "profiles": {label: asdict(profile) for label, profile in PROFILES.items()},
         "results": results["fixed"],
+        **({"reserved_plan": PLAN} if reserved_q1 else {}),
         "status": "research_only", "profit_replay_verified": False, "live_ready": False,
     }
     if "keltner" in results:
@@ -386,6 +401,7 @@ def main() -> None:
     parser.add_argument("--compare-histogram", action="store_true", help="compara linha MACD e histograma no Renko 6R")
     parser.add_argument("--compare-alignment", action="store_true", help="adiciona alinhamento da MME 42")
     parser.add_argument("--compare-waves", action="store_true", help="adiciona alinhamento das MME 9, 21, 42 e 66")
+    parser.add_argument("--reserved-q1", action="store_true", help="exige as 120 sessões do plano WIN 2025–2026")
     parser.add_argument("--holdout-start", type=date.fromisoformat, help="início do teste final inédito")
     parser.add_argument("--fresh-after", type=date.fromisoformat, help="última data consultada")
     args = parser.parse_args()
@@ -397,7 +413,8 @@ def main() -> None:
                         compare_slow_entry=args.compare_slow_entry, compare_histogram=args.compare_histogram,
                         compare_alignment=args.compare_alignment, compare_waves=args.compare_waves,
                         holdout_start=args.holdout_start, fresh_after=args.fresh_after,
-                        selection_path=args.report.with_suffix(".selection.json") if args.holdout_start else None)
+                        selection_path=args.report.with_suffix(".selection.json") if args.holdout_start else None,
+                        reserved_q1=args.reserved_q1)
         write_json(args.report, result)
         print(json.dumps({"sessions": len(result["coverage"]), "status": result["status"],
                           "report": str(args.report)}, ensure_ascii=False))

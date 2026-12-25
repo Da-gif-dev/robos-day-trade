@@ -2,6 +2,8 @@
 
 ## Pesquisa atual
 
+- Fixado o calendário de seleção do Renko 6R em 60 pregões de WINV25/WINZ25. A ingestão e o replay reservado foram verificados com 120 sessões sintéticas em dois blocos.
+
 - Entregue o primeiro sprint QuantDesk com especificação WIN, nove baselines, replay com veto semanal e kill switch, walk-forward, controle de multiplicidade e painel local. O diagnóstico em 1.223 pregões históricos selecionou caixa. [Resultados e comandos](docs/QUANTDESK.md).
 
 - Comparados separadamente os filtros de M5 fechado e volume relativo no CHoCH M2. A avaliação histórica continuou selecionando caixa. Registrados o caminho documentado para vencimentos antigos no Replay e as fontes consultadas para o lote de negócios.
