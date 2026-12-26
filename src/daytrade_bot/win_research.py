@@ -20,6 +20,8 @@ from .strategies.win_structure import (
     BOS_RETEST_BARS, FILTERED_CHOCH_AGENTS, FVG_RETEST_BARS, PIVOT_RADIUS, STRUCTURE_AGENTS, SWEEP_CONFIRM_BARS,
 )
 from .strategies.win_tutorials import (
+    AFTERNOON_CONTEXT_MINUTES, AFTERNOON_MAX_RANGE_SHARE, AFTERNOON_MIN_TREND_SHARE, AFTERNOON_RANGE_MINUTES,
+    AFTERNOON_SIGNAL_MINUTES, AFTERNOON_TUTORIAL_AGENTS,
     FILTERED_TUTORIAL_AGENTS, KELTNER_SLOW, KELTNER_TUTORIAL_AGENTS, KELTNER_WIDTH, LAST_OPEN_SIGNAL_MINUTE,
     M5_MIN_CLOSED, OPENING_TUTORIAL_AGENTS, OPEN_RANGE_MINUTES,
     PATTERN_TUTORIAL_AGENTS, REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS, VOLUME_LOOKBACK,
@@ -106,7 +108,7 @@ def evaluate(
     refined: bool = False, compare_timeframes: bool = False, tutorials: bool = False,
     filtered_tutorials: bool = False, pattern_tutorials: bool = False, reversal_tutorials: bool = False,
     opening_tutorials: bool = False, keltner_tutorials: bool = False, structure_tutorials: bool = False,
-    choch_tutorials: bool = False, fresh_after: date | None = None,
+    choch_tutorials: bool = False, afternoon_tutorials: bool = False, fresh_after: date | None = None,
 ) -> dict:
     selection_path = report_path.with_suffix(".selection.json")
     if report_path.suffix.lower() != ".json" or report_path.exists() or selection_path.exists():
@@ -115,7 +117,7 @@ def evaluate(
         raise ValueError("a validação deve vir antes da amostra final")
     structure_tutorials = structure_tutorials or choch_tutorials
     tutorials = (tutorials or filtered_tutorials or pattern_tutorials or reversal_tutorials
-                 or opening_tutorials or keltner_tutorials or structure_tutorials)
+                 or opening_tutorials or keltner_tutorials or structure_tutorials or afternoon_tutorials)
     if tutorials and (contextual or refined or compare_timeframes):
         raise ValueError("as regras das aulas usam periodicidades e filtros próprios")
     if fresh_after is not None:
@@ -148,11 +150,13 @@ def evaluate(
         agents = (*agents, *STRUCTURE_AGENTS)
     if choch_tutorials:
         agents = (*agents, *FILTERED_CHOCH_AGENTS)
+    if afternoon_tutorials:
+        agents = (*agents, *AFTERNOON_TUTORIAL_AGENTS)
     setup = {"contextual": contextual, "refined": refined, "tutorials": tutorials,
              "filtered_tutorials": filtered_tutorials, "pattern_tutorials": pattern_tutorials,
              "reversal_tutorials": reversal_tutorials, "opening_tutorials": opening_tutorials,
              "keltner_tutorials": keltner_tutorials, "structure_tutorials": structure_tutorials,
-             "choch_tutorials": choch_tutorials}
+             "choch_tutorials": choch_tutorials, "afternoon_tutorials": afternoon_tutorials}
     comparisons, paths = {}, []
     candidates = {}
     for frame in frames:
@@ -227,6 +231,13 @@ def evaluate(
         frozen["experiment"] += "_choch_filters_v1"
         frozen["choch_filters"] = {"closed_m5_ema_periods": [9, 21], "min_closed_m5": M5_MIN_CLOSED,
                                    "prior_m2_volume_bars": VOLUME_LOOKBACK}
+    if afternoon_tutorials:
+        frozen["experiment"] += "_afternoon_breakout_v1"
+        frozen["afternoon_breakout"] = {
+            "context_minutes": AFTERNOON_CONTEXT_MINUTES, "range_minutes": AFTERNOON_RANGE_MINUTES,
+            "confirmation_minutes_from_open": AFTERNOON_SIGNAL_MINUTES,
+            "minimum_trend_share": AFTERNOON_MIN_TREND_SHARE, "maximum_range_share": AFTERNOON_MAX_RANGE_SHARE,
+        }
     if fresh_after is not None:
         frozen["holdout_unseen_after"] = fresh_after
     if compare_timeframes:
@@ -288,7 +299,7 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--rules", choices=("playlist", "contextual", "original", "aulas-m2-m5", "aulas-filtradas",
                                             "aulas-formacoes", "aulas-reversao", "abertura", "keltner", "estrutura",
-                                            "estrutura-choch"),
+                                            "estrutura-choch", "congestao-tarde"),
                         default="contextual")
     parser.add_argument("--fresh-after", type=date.fromisoformat, help="última data já consultada no projeto")
     parser.add_argument("--compare-timeframes", action="store_true", help="testa sinais M1, M2 e M5 nos mesmos pregões")
@@ -306,7 +317,7 @@ def main() -> None:
                           reversal_tutorials=args.rules == "aulas-reversao",
                           opening_tutorials=args.rules == "abertura", keltner_tutorials=args.rules == "keltner",
                           structure_tutorials=args.rules == "estrutura", choch_tutorials=args.rules == "estrutura-choch",
-                          fresh_after=args.fresh_after)
+                          afternoon_tutorials=args.rules == "congestao-tarde", fresh_after=args.fresh_after)
         print(json.dumps({"selected": report["selected_before_holdout"], "status": report["status"],
                           "report": str(args.report)}, ensure_ascii=False))
     except (csv.Error, ValueError, OSError) as error:

@@ -16,8 +16,8 @@ from .strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures
 from .strategies.win_baselines import BASELINE_AGENTS
 from .strategies.win_structure import FILTERED_CHOCH_AGENTS, STRUCTURE_AGENTS, StructureFeatures
 from .strategies.win_tutorials import (
-    FILTERED_TUTORIAL_AGENTS, KELTNER_TUTORIAL_AGENTS, OPENING_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS,
-    REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures,
+    AFTERNOON_TUTORIAL_AGENTS, FILTERED_TUTORIAL_AGENTS, KELTNER_TUTORIAL_AGENTS, OPENING_TUTORIAL_AGENTS,
+    PATTERN_TUTORIAL_AGENTS, REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures,
 )
 from .win_risk import LEGACY_WIN_RISK, WinRiskPolicy
 
@@ -108,11 +108,11 @@ def prepare(
     signal_minutes: int | None = None, tutorials: bool = False, filtered_tutorials: bool = False,
     pattern_tutorials: bool = False, reversal_tutorials: bool = False, opening_tutorials: bool = False,
     keltner_tutorials: bool = False, structure_tutorials: bool = False, choch_tutorials: bool = False,
-    baselines: bool = False,
+    baselines: bool = False, afternoon_tutorials: bool = False,
 ) -> tuple[PreparedDay, ...]:
     structure_tutorials = structure_tutorials or choch_tutorials
     tutorials = (tutorials or filtered_tutorials or pattern_tutorials or reversal_tutorials
-                 or opening_tutorials or keltner_tutorials or structure_tutorials)
+                 or opening_tutorials or keltner_tutorials or structure_tutorials or afternoon_tutorials)
     agents = TUTORIAL_AGENTS if tutorials else REFINED_AGENTS if refined else AGENTS
     if baselines:
         if tutorials or refined or contextual or signal_minutes is not None:
@@ -138,6 +138,10 @@ def prepare(
         agents = (*agents, *STRUCTURE_AGENTS)
     if choch_tutorials:
         agents = (*agents, *FILTERED_CHOCH_AGENTS)
+    if afternoon_tutorials:
+        if contextual or refined or signal_minutes is not None:
+            raise ValueError("o rompimento da congestão da tarde usa periodicidades e regras próprias em M2 e M5")
+        agents = (*agents, *AFTERNOON_TUTORIAL_AGENTS)
     if signal_minutes not in (None, 1, 2, 5):
         raise ValueError("compare sinais dos agentes em 1, 2 ou 5 minutos")
     if signal_minutes is not None:
@@ -259,7 +263,7 @@ def run_schedule(
     minutes_by_key = {agent.key: agent.minutes for agent in (
         *AGENTS, *TUTORIAL_AGENTS, *FILTERED_TUTORIAL_AGENTS, *PATTERN_TUTORIAL_AGENTS,
         *REVERSAL_TUTORIAL_AGENTS, *OPENING_TUTORIAL_AGENTS, *KELTNER_TUTORIAL_AGENTS, *STRUCTURE_AGENTS,
-        *FILTERED_CHOCH_AGENTS, *BASELINE_AGENTS,
+        *FILTERED_CHOCH_AGENTS, *BASELINE_AGENTS, *AFTERNOON_TUTORIAL_AGENTS,
     )}
     audit = AuditAgent(risk.initial_cash)
     cash = week_open = risk.initial_cash

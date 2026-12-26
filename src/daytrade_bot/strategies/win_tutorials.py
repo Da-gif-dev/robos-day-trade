@@ -209,3 +209,45 @@ KELTNER_TUTORIAL_AGENTS = tuple(
     StrategyAgent(f"keltner_retorno_m{minutes}", minutes, KELTNER_SLOW, keltner_pullback)
     for minutes in (2, 5)
 )
+
+
+AFTERNOON_CONTEXT_MINUTES = 60
+AFTERNOON_RANGE_MINUTES = 20
+AFTERNOON_SIGNAL_MINUTES = (240, 420)
+AFTERNOON_MIN_TREND_SHARE = 0.5
+AFTERNOON_MAX_RANGE_SHARE = 0.5
+
+
+def afternoon_breakout(f: Features, i: int, *, minutes: int) -> Signal | None:
+    last_context = i - AFTERNOON_RANGE_MINUTES // minutes
+    first_context = last_context - AFTERNOON_CONTEXT_MINUTES // minutes
+    close_minute = (i + 1) * minutes
+    first_signal, last_signal = AFTERNOON_SIGNAL_MINUTES
+    if first_context < 0 or not first_signal <= close_minute <= last_signal:
+        return None
+
+    context = f.bars[first_context:last_context]
+    context_width = max(bar.high for bar in context) - min(bar.low for bar in context)
+    movement = context[-1].close - context[0].open
+    if not context_width or abs(movement) < AFTERNOON_MIN_TREND_SHARE * context_width:
+        return None
+
+    box = f.bars[last_context:i]
+    low, high = min(bar.low for bar in box), max(bar.high for bar in box)
+    if not 0 < high - low <= AFTERNOON_MAX_RANGE_SHARE * context_width:
+        return None
+
+    confirmation = f.bars[i]
+    if movement > 0 and confirmation.close >= high + TICK:
+        return Signal(1, stop=low - TICK, trigger=candle_trigger(confirmation, 1))
+    if movement < 0 and confirmation.close <= low - TICK:
+        return Signal(-1, stop=high + TICK, trigger=candle_trigger(confirmation, -1))
+    return None
+
+
+AFTERNOON_TUTORIAL_AGENTS = tuple(
+    StrategyAgent(f"rompimento_congestao_tarde_m{minutes}", minutes,
+                  (AFTERNOON_CONTEXT_MINUTES + AFTERNOON_RANGE_MINUTES) // minutes + 1,
+                  partial(afternoon_breakout, minutes=minutes))
+    for minutes in (2, 5)
+)

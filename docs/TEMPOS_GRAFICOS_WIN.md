@@ -96,3 +96,21 @@ A execução conserva os perfis de custo M1, o atraso sob estresse e a validade 
 O modo `--rules keltner` compara a regra em M2 e M5 com as referências Atom M2 e Masuda M5. A aula recomenda M5 ou períodos maiores. O caso de compra exige MME 20 acima da MME 60 e fechamento abaixo do canal de Keltner, com alvo na MME 20. A adaptação testa também M2 e o espelhamento na venda. Usa bandas a 2 ATR de 20 períodos com suavização de Wilder e no mínimo 60 barras fechadas da sessão. O stop fica um tick além do extremo adverso do candle de sinal. [Parâmetros na aula](https://www.youtube.com/watch?v=hzNDg1-f0To&t=229s) · [Exemplo de compra e alvo](https://www.youtube.com/watch?v=hzNDg1-f0To&t=477s).
 
 O alvo é fixado na MME 20 do sinal. A entrada é simulada na abertura elegível após o fechamento, com atraso no estresse e veto por salto de preço ou relação líquida de risco e retorno abaixo do mínimo. [Resultados](BACKTEST_RESULTS.md#retorno-ao-centro-do-keltner).
+
+## Rompimento de congestão à tarde
+
+O material da L&S descreve uma operação de rompimento de congestão à tarde, a favor de uma tendência intradiária bem estabelecida no gráfico de 15 minutos. A versão do projeto usa M2 e M5, com as mesmas janelas em minutos, e compara os resultados com as regras de referência Atom M2 e Masuda M5. [Método Leandro DT, terceiro setup](https://media.leandrostormer.com.br/ls/mkt/campanha-analise-ebook/metodos-para-operar-mercado-ebook-LS-Analise.pdf#page=12).
+
+- O sinal usa 60 minutos de contexto, 20 minutos de congestão e um candle fechado de confirmação, nessa ordem. O movimento do contexto precisa cobrir pelo menos metade da sua amplitude. A amplitude da congestão pode ter até metade da amplitude do contexto.
+- A confirmação fecha pelo menos um tick fora da congestão, na direção do movimento, das 13h às 16h de Brasília. A entrada é armada um tick além da confirmação, o stop fica um tick além da borda oposta da congestão e o alvo é de 1,5R. O replay executa em M1 com a validade de dois candles do gráfico de sinal e os perfis de custo existentes.
+
+O diagnóstico do BTG-ATS-A26 usou 574 sessões de 2020–2022 para desenvolvimento, 230 de 2023 para seleção e 419 sessões de 2024–2025 já consultadas para medir as regras congeladas. As 4.096 reamostragens mantiveram **caixa**. Os números abaixo são desse diagnóstico, para um contrato, e o bloco de 2026 permaneceu reservado. [Dados BTG-ATS-A26](https://alphalab.btgpactual.com/datasets/publication:7a74b3ae-90e0-4393-b1e0-01e61c0bedba).
+
+| Gráfico | Custos | Operações | Resultado líquido | Drawdown | Fator de lucro | Acerto | Payoff | Exposição |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| M2 | Base | 258 | −R$ 1.617 | 7,53% | 0,78 | 39,53% | 1,18 | 9,05% |
+| M2 | Estresse | 238 | −R$ 2.230 | 9,98% | 0,69 | 38,24% | 1,11 | 9,13% |
+| M5 | Base | 206 | −R$ 927 | 5,71% | 0,83 | 39,81% | 1,23 | 8,31% |
+| M5 | Estresse | 196 | −R$ 1.864 | 7,91% | 0,69 | 35,20% | 1,26 | 8,34% |
+
+Para reproduzir o diagnóstico com M1 autorizado, rode `win_research` com `--rules congestao-tarde`, `--validation-start 2023-01-01` e `--holdout-start 2024-01-01`. A definição das janelas e os dois perfis ficam no arquivo de seleção.

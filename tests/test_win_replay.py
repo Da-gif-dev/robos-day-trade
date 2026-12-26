@@ -7,7 +7,8 @@ from daytrade_bot.market_data import Session
 from daytrade_bot.strategies.masuda import AGENTS, Features, Signal, aggregate
 from daytrade_bot.strategies.masuda_refined import REFINED_AGENTS, RefinedFeatures, confirmed_hammer
 from daytrade_bot.strategies.win_tutorials import (
-    FILTERED_TUTORIAL_AGENTS, KELTNER_TUTORIAL_AGENTS, OPENING_TUTORIAL_AGENTS, PATTERN_TUTORIAL_AGENTS,
+    AFTERNOON_TUTORIAL_AGENTS, FILTERED_TUTORIAL_AGENTS, KELTNER_TUTORIAL_AGENTS, OPENING_TUTORIAL_AGENTS,
+    PATTERN_TUTORIAL_AGENTS,
     REVERSAL_TUTORIAL_AGENTS, TUTORIAL_AGENTS, TutorialFeatures, keltner_pullback, weighted_average,
 )
 from daytrade_bot.replay import AuditAgent, SessionAudit
@@ -24,6 +25,39 @@ class WinReplayTest(unittest.TestCase):
                         for i, values in enumerate(bars))
         return PreparedDay(Session(self.start.date(), candles), tuple(Prices(*values) for values in bars),
                            {key: signals}, dma_slope)
+
+    def test_afternoon_breakout_uses_closed_bars_and_requires_trend_and_compression(self):
+        for agent in AFTERNOON_TUTORIAL_AGENTS:
+            minutes = agent.minutes
+            trend = [(level, level + 1, level - 1, level + 1) for level in range(100, 160, minutes)]
+            box = [(160, 163, 157, 160)] * (20 // minutes)
+            before = [(100, 101, 99, 100)] * ((240 - 80) // minutes)
+            positive = (160, 166, 159, 165)
+            no_close = (160, 166, 159, 163)
+            wide_box = [(160, 190, 130, 160)] * len(box)
+            with self.subTest(minutes=minutes):
+                history = (*before, *trend, *box)
+                self.assertEqual(agent.signals(Features(self.day({}, *history).session.candles)), {})
+                for neutral in ((*history, no_close), (*before, *trend, *wide_box, positive),
+                                (*before, *([(160, 180, 130, 160)] * len(trend)), *box, positive)):
+                    self.assertEqual(agent.signals(Features(self.day({}, *neutral).session.candles)), {})
+
+                long_bars = (*history, positive)
+                short_bars = tuple((300 - o, 300 - low, 300 - high, 300 - c) for o, high, low, c in long_bars)
+                long = agent.signals(Features(self.day({}, *long_bars).session.candles))
+                short = agent.signals(Features(self.day({}, *short_bars).session.candles))
+                self.assertEqual(long, {240 + minutes: Signal(1, stop=780, trigger=835)})
+                self.assertEqual(short, {240 + minutes: Signal(-1, stop=720, trigger=665)})
+                late = (before[0],) * (200 // minutes) + long_bars
+                self.assertEqual(agent.signals(Features(self.day({}, *late).session.candles)), {})
+
+                waiting = (165, 166, 164, 165)
+                fill_bar = (165, 175, 164, 170)
+                order = next(iter(long.values()))
+                minute = 2 * minutes
+                replay_day = self.day({1: order}, *(waiting,) * minute, fill_bar, fill_bar, key=agent.key)
+                trades = run((replay_day,), agent.key, BASE, contextual=True).trades
+                self.assertEqual([trade.entry.timestamp for trade in trades], [self.start + timedelta(minutes=minute)])
 
     def test_native_tick_and_adverse_fill_with_both_levels_in_minute(self):
         day = self.day({1: Signal(1, stop=900, target=1105)}, (200, 201, 199, 200),

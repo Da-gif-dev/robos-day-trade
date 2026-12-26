@@ -93,3 +93,14 @@ A página comercial atual da Base Histórica da Nelogica informa entrega exclusi
 ## Replay autenticado no Profit Web
 
 O WINFUT de 28/11/2025 foi reproduzido e pausado na conta Simulador. M2, M5 e Renko 6R foram selecionados no gráfico. A sessão está no bloco anterior. A verificação confirmou a reprodução, com **0/120 arquivos autorizados de negócios individuais** para ingestão e sem acesso ao bloco reservado de 2026 nesta rodada. [Registro da conferência](RENKO_WIN.md#comparação-com-profit).
+
+## Busca por acesso sem custo aos dois blocos
+
+| Fonte ou ferramenta | Cobertura constatada |
+|---|---|
+| B3 e `rb3` | A B3 desativou o antigo FTP. O catálogo público inclui dados consolidados de derivativos. O arquivo público com negócios individuais encontrado é de mercado à vista. [Comunicado da B3](https://www.b3.com.br/pt_br/noticias/unificacao.htm) · [Catálogo do rb3](https://cran.csail.mit.edu/web/packages/rb3/vignettes/Getting-started.html) · [Glossário da B3 para negócios à vista](https://www.b3.com.br/data/files/14/42/28/31/FEC4A8103234E0A8AC094EA8/Glossario_NegociosListados_PT.pdf#page=3). |
+| BTG | O BTG-ATS-A26 fornecido ao projeto contém candles M1 e termina em novembro de 2025. O estudo do BTG-OBD-A26 descreve ações. A oferta de API da BTG Solutions lista dados históricos tick a tick em uma página comercial. [BTG-ATS-A26](https://alphalab.btgpactual.com/datasets/publication:7a74b3ae-90e0-4393-b1e0-01e61c0bedba) · [BTG-OBD-A26](https://ssrn.com/abstract=7516538) · [BTG Solutions](https://dataservices.btgpactual.com/site/pricing/business). |
+| Cedro | O produto lista arquivos de negócios via FTP. A oferta consultada não publica o download autorizado e gratuito dos quatro vencimentos nas 120 datas. [Arquivo Tick By Tick](https://www.marketdatacloud.com.br/api-tick-by-tick/). |
+| Profit | A exportação documenta oito dias no intervalo de trades do WIN. O instalador oficial do Profit para Windows foi obtido e teve assinatura digital válida da Nelogica. O Editor e os resultados de estratégia têm verificação própria. [Exportação](https://ajuda.nelogica.com.br/hc/pt-br/articles/360044287672-Como-exportar-dados-hist%C3%B3ricos-de-ativos-para-o-Excel) · [Download oficial](https://www.nelogica.com.br/download) · [Editor de Estratégias](https://ajuda.nelogica.com.br/hc/pt-br/articles/9165042993691-Editor-de-Estrat%C3%A9gias-Crie-estrat%C3%A9gias-pr%C3%B3prias-atrav%C3%A9s-do-Profit). |
+
+A busca segue com **0/120 arquivos autorizados e verificados**. Os 60 pregões de janeiro a março de 2026 permanecem reservados. O diagnóstico com candles BTG tem cobertura apenas nas datas já consultadas. [Resultado local](TEMPOS_GRAFICOS_WIN.md#rompimento-de-congestão-à-tarde).
