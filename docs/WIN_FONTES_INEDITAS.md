@@ -89,3 +89,7 @@ O ensaio técnico dos dois blocos usou 120 sessões sintéticas. Cada bloco deri
 | Publicações da B3 | Os boletins permitem checar calendário, vencimentos e estatísticas. O hub restringe o conteúdo a consulta informativa e veda coleta automatizada. [Hub B3](https://b3.com.br/pt_br/dados/hub-de-dados-publicos/). | Nenhum arquivo ali consultado atende à fita sequenciada e à permissão de uso exigidas pelo projeto. |
 
 A página comercial atual da Base Histórica da Nelogica informa entrega exclusivamente em série contínua. Portanto, essa oferta por si só não comprova identificação do vencimento em cada negócio nem preços sem ajuste dos quatro contratos. A distribuição gratuita pode existir sob a política da B3, mas depende de uma oferta publicada pelo distribuidor e dos direitos concedidos ao usuário. A pesquisa permanece com **zero dos 120 pregões** em formato autorizado e verificado. [Base Histórica Nelogica](https://use.nelogica.com.br/pr-lead-lp-data-solution-aon) · [Política de Market Data da B3](https://www.b3.com.br/data/files/6D/77/9D/65/0AB929106EEC8429AC094EA8/Politica%20Comercial%20de%20Market%20Data%20v3.0.4.1.pdf#page=27).
+
+## Replay autenticado no Profit Web
+
+O WINFUT de 28/11/2025 foi reproduzido e pausado na conta Simulador. M2, M5 e Renko 6R foram selecionados no gráfico. A sessão está no bloco anterior. A verificação confirmou a reprodução, com **0/120 arquivos autorizados de negócios individuais** para ingestão e sem acesso ao bloco reservado de 2026 nesta rodada. [Registro da conferência](RENKO_WIN.md#comparação-com-profit).

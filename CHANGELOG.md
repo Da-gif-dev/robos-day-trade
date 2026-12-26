@@ -2,6 +2,8 @@
 
 ## Pesquisa atual
 
+- Confirmados no Profit Web o Replay do WINFUT de 28/11/2025 e a seleção dos gráficos M2, M5 e Renko 6R em simulação. Adicionada uma opção de continuidade dos tijolos Renko entre pregões do mesmo vencimento, verificada com dados sintéticos. [Registro do Replay](docs/RENKO_WIN.md#comparação-com-profit).
+
 - Registradas as opções gratuitas de acesso ao Replay, seus limites de exportação e o fluxo para entregar controle no Profit. Adicionado o conversor de exportações autorizadas de ticks MT5 de vencimentos individuais do WIN.
 
 - Fixado o calendário de seleção do Renko 6R em 60 pregões de WINV25/WINZ25. A ingestão e o replay reservado foram verificados com 120 sessões sintéticas em dois blocos.

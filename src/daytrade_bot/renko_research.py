@@ -39,6 +39,7 @@ TARGET_TICKS = 150 // TICK
 LIMIT_LIFETIME = timedelta(minutes=5)
 SLOW_ENTRY_PERIOD = 72
 MAX_CONFIRM_GAP = timedelta(minutes=15)
+RENKO_ANCHORS = ("session", "contract")
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,8 +211,10 @@ def replay(
     compare_expiry: bool = False, compare_slow_entry: bool = False, compare_histogram: bool = False,
     compare_alignment: bool = False, compare_waves: bool = False,
     holdout_start: date | None = None, fresh_after: date | None = None,
-    selection_path: Path | None = None, reserved_q1: bool = False,
+    selection_path: Path | None = None, reserved_q1: bool = False, renko_anchor: str = "session",
 ) -> dict:
+    if renko_anchor not in RENKO_ANCHORS:
+        raise ValueError("âncora Renko deve ser session ou contract")
     if (holdout_start is None) != (fresh_after is None) or (holdout_start is None) != (selection_path is None):
         raise ValueError("informe juntos data inicial, último pregão consultado e caminho de seleção")
     if reserved_q1 and holdout_start != CONFIRMATION.first:
@@ -242,6 +245,8 @@ def replay(
     coverage = []
     validation = None
     holdout_offset = 0
+    builder = RenkoBuilder()
+    chart_contract = None
     for day, feed in groupby(trades, key=lambda trade: trade.timestamp.date()):
         if coverage and day <= coverage[-1]["day"]:
             raise ValueError("datas repetidas ou fora de ordem nos arquivos de negócios")
@@ -260,6 +265,7 @@ def replay(
             write_json(selection_path, {
                 **validation, "source": source, "holdout_start": holdout_start, "unseen_after": fresh_after,
                 "validation_start": coverage[0]["day"], "validation_end": coverage[-1]["day"],
+                "renko_anchor": renko_anchor,
                 **({"reserved_plan": PLAN} if reserved_q1 else {}),
                 "profiles": {label: asdict(profile) for label, profile in PROFILES.items()},
                 "entry_ema_periods": {name: SLOW_ENTRY_PERIOD if name == "mme72_entry" else 21 for name in variants},
@@ -272,10 +278,15 @@ def replay(
                 "stop_points": STOP_TICKS * TICK, "fixed_target_points": TARGET_TICKS * TICK,
             })
             engines = new_replays(variants)
+            chart_contract = None
         last = first
         max_gap = timedelta()
         prints_seen = bricks_seen = 0
-        builder, strategy = RenkoBuilder(), PullbackRenko()
+        carried = renko_anchor == "contract" and chart_contract == first.symbol
+        if not carried:
+            builder = RenkoBuilder()
+        chart_contract = first.symbol
+        strategy = PullbackRenko()
         active = tuple(engine for profiles in engines.values() for engine in profiles.values())
         for engine in active:
             engine.start_day()
@@ -308,6 +319,7 @@ def replay(
             engine.end_day(last)
         coverage.append({"day": day, "contract": first.symbol, "first_trade": first.timestamp,
                          "last_trade": last.timestamp, "prints": prints_seen, "bricks": bricks_seen,
+                         "anchor_carried": carried,
                          "max_intertrade_gap_seconds": max_gap.total_seconds(),
                          "expected_session_edges_observed": (first.timestamp.time() <= MIN_READ_TIME
                                                              and last.timestamp.time() >= MAX_READ_TIME)})
@@ -320,6 +332,7 @@ def replay(
     results = summarize_replays(engines, details=details)
     report = {
         "strategy": "pullback_renko_6r_mme_21_72", "source": source, "csv_sha256": hashes,
+        "renko_anchor": renko_anchor,
         "unit_of_exposure": "fraction_of_trade_prints", "coverage": coverage,
         "profiles": {label: asdict(profile) for label, profile in PROFILES.items()},
         "results": results["fixed"],
@@ -402,6 +415,8 @@ def main() -> None:
     parser.add_argument("--compare-alignment", action="store_true", help="adiciona alinhamento da MME 42")
     parser.add_argument("--compare-waves", action="store_true", help="adiciona alinhamento das MME 9, 21, 42 e 66")
     parser.add_argument("--reserved-q1", action="store_true", help="exige as 120 sessões do plano WIN 2025–2026")
+    parser.add_argument("--renko-anchor", choices=RENKO_ANCHORS, default="session",
+                        help="mantém a sequência de tijolos entre sessões do mesmo vencimento em modo contract")
     parser.add_argument("--holdout-start", type=date.fromisoformat, help="início do teste final inédito")
     parser.add_argument("--fresh-after", type=date.fromisoformat, help="última data consultada")
     args = parser.parse_args()
@@ -414,7 +429,7 @@ def main() -> None:
                         compare_alignment=args.compare_alignment, compare_waves=args.compare_waves,
                         holdout_start=args.holdout_start, fresh_after=args.fresh_after,
                         selection_path=args.report.with_suffix(".selection.json") if args.holdout_start else None,
-                        reserved_q1=args.reserved_q1)
+                        reserved_q1=args.reserved_q1, renko_anchor=args.renko_anchor)
         write_json(args.report, result)
         print(json.dumps({"sessions": len(result["coverage"]), "status": result["status"],
                           "report": str(args.report)}, ensure_ascii=False))

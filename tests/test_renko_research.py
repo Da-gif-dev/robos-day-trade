@@ -161,10 +161,12 @@ class RenkoResearchTest(unittest.TestCase):
                 for stamp in (self.start, second_day):
                     writer.writerow((stamp.isoformat(), "WING26", 150_000, 1))
             result = replay((path,), "synthetic", holdout_start=second_day.date(),
-                            fresh_after=self.start.date(), selection_path=lock)
+                            fresh_after=self.start.date(), selection_path=lock, renko_anchor="contract")
             selection = json.loads(lock.read_text(encoding="utf-8"))
         self.assertEqual(selection["sessions"], 1)
         self.assertEqual(selection["selected"], "caixa")
+        self.assertEqual(selection["renko_anchor"], "contract")
+        self.assertFalse(result["coverage"][1]["anchor_carried"])
         self.assertFalse(result["chronological"]["holdout_coverage_ok"])
         self.assertEqual(result["status"], "research_only")
 
@@ -182,6 +184,24 @@ class RenkoResearchTest(unittest.TestCase):
                 replay((path,), "synthetic", holdout_start=CONFIRMATION.first, fresh_after=RENKO_PRIOR.last,
                        selection_path=lock, reserved_q1=True)
             self.assertFalse(lock.exists())
+
+    def test_contract_anchor_carries_only_within_the_same_contract(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "ticks.csv"
+            with path.open("w", encoding="utf-8", newline="") as out:
+                writer = csv.writer(out)
+                writer.writerow(("timestamp", "symbol", "price", "quantity"))
+                days = (("WING26", (100, 106, 110)), ("WING26", (112, 116)), ("WINJ26", (118, 123)))
+                for offset, (symbol, prices) in enumerate(days):
+                    for minute, tick in enumerate(prices):
+                        stamp = self.start + timedelta(days=offset, minutes=minute)
+                        writer.writerow((stamp.isoformat(), symbol, 5 * tick, 1))
+            daily = replay((path,), "fixture sintética")
+            carried = replay((path,), "fixture sintética", renko_anchor="contract")
+        self.assertEqual([day["bricks"] for day in daily["coverage"]], [1, 0, 0])
+        self.assertEqual([day["bricks"] for day in carried["coverage"]], [1, 1, 0])
+        self.assertEqual([day["anchor_carried"] for day in carried["coverage"]], [False, True, False])
+        self.assertEqual(carried["status"], "research_only")
 
 
 if __name__ == "__main__":
