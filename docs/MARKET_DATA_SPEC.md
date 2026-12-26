@@ -33,3 +33,15 @@ python -m daytrade_bot.win_intake --block renko-prior `
   --csv data/winv25-trades.csv --csv data/winz25-trades.csv `
   --source 'Fornecedor e licença de pesquisa' --m1 data/win-renko-prior-m1.csv
 ```
+
+## Importar uma exportação autorizada do MT5
+
+Com uma conta de simulação licenciada para os negócios da B3, a exportação oficial fica em **Observação do Mercado › Símbolos › Ticks**. Selecione o código do vencimento e o intervalo. Requisite a série e exporte o arquivo para uso no QuantDesk se a licença autorizar a análise local. Confirme com a corretora o offset UTC usado na exportação. O arquivo deve ter os campos `DATE`, `TIME`, `BID`, `ASK`, `LAST`, `VOLUME` e `FLAGS`. [MetaTrader 5, exportação e flags](https://www.metatrader5.com/pt/terminal/help/trading/market_watch).
+
+```powershell
+python -m daytrade_bot.win_mt5_export --input data/wing26-export.csv `
+  --output data/wing26-trades.csv --symbol WING26 --utc-offset-minutes=-180 `
+  --source 'Servidor da corretora em simulação' --license 'Permissão para pesquisa local'
+```
+
+O valor −180 é um exemplo para timestamps já em horário de Brasília. Converta separadamente cada vencimento e cada trecho com offset constante. O conversor grava apenas negócios identificados pelas flags, exige preço e volume de cada execução, preserva a ordem nos empates e emite um JSON de proveniência com o hash da origem. Registros de cotação Bid/Ask são descartados. Use `win_intake` para conferir a cobertura dos blocos. O conversor não certifica os direitos declarados nem a completude dos negócios enviados pela corretora.

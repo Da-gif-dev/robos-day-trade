@@ -43,6 +43,10 @@ Cada bloco precisa de pelo menos 60 sessões, com observações até 09h05 e a p
 
 ## Comparação com Profit
 
+Use o **Profit para Windows neste computador**. Se ele ainda não estiver instalado, baixe a versão da sua licença no site oficial. Entre no próprio aplicativo e abra **Ferramentas › Replay de Mercado**. Selecione **WINFUT** e requisite um dia do bloco anterior, como **05/09/2025**. Deixe a janela aberta, com a conta **Simulador** visível, e informe no chat o nome da versão. Credenciais e códigos de acesso ficam no aplicativo. Se **Editor de Estratégias** e **Automação de Estratégias** estiverem disponíveis, deixe o editor acessível para a revisão e compilação da regra simulada. [Download oficial](https://ajuda.nelogica.com.br/hc/pt-br/articles/360061369691-Como-realizar-o-download-do-Profit) · [Automação no Replay](https://ajuda.nelogica.com.br/hc/pt-br/articles/8865257831195-Como-utilizar-a-Automa%C3%A7%C3%A3o-de-Estrat%C3%A9gias).
+
+Use primeiro as datas do bloco anterior para comparar relógio, timestamp, OHLC fechado em 2 e 5 minutos e sequência de tijolos em 6R. Registre a configuração de sessão e do gráfico e a origem do vencimento exibido pelo WINFUT. Depois da conferência, um teste de estratégia exige a regra equivalente compilada em NTSL e operações registradas na conta Simulador. A capacidade de abrir o Replay comprova acesso à reprodução. A extração do lote e a paridade das estratégias têm verificações próprias.
+
 Para o teste reservado, rode primeiro o validador de cada bloco de aquisição. O Renko exige as 120 datas e o vencimento correspondente com `--reserved-q1`. O programa confere a cobertura do bloco anterior antes de gravar a seleção e reiniciar o motor para 2026. O arquivo final também informa se a cobertura de 2026 foi suficiente. [Plano de aquisição](WIN_FONTES_INEDITAS.md#plano-de-aquisição-para-o-renko-6r).
 
 ```powershell
