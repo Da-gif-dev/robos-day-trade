@@ -2,6 +2,8 @@
 
 ## Pesquisa atual
 
+- Compilado e salvo no Editor do Profit Ultra o indicador NTSL de auditoria do rompimento da faixa de abertura em M2 e M5. A conferência dos sinais no Replay permanece pendente. [Registro](docs/QUANTDESK.md#primeira-conferência-no-editor-do-profit).
+
 - Adicionado e diagnosticado o rompimento de congestão à tarde em M2 e M5. A comparação no histórico BTG manteve caixa. Atualizada a busca por dados autorizados e conferida a assinatura do instalador oficial do Profit. [Diagnóstico](docs/TEMPOS_GRAFICOS_WIN.md#rompimento-de-congestão-à-tarde).
 
 - Confirmados no Profit Web o Replay do WINFUT de 28/11/2025 e a seleção dos gráficos M2, M5 e Renko 6R em simulação. Adicionada uma opção de continuidade dos tijolos Renko entre pregões do mesmo vencimento, verificada com dados sintéticos. [Registro do Replay](docs/RENKO_WIN.md#comparação-com-profit).

@@ -1,0 +1,75 @@
+// Congela a faixa das 09:00-09:30 e usa apenas candles fechados.
+// Plot 1/2: faixa. Plot 3/4: gatilho e stop da primeira confirmacao.
+input
+  DataReferencia(1251128);
+var
+  periodo, minuto, contagem : Integer;
+  teto, piso, gatilho, stop : Float;
+  confirmou : Boolean;
+begin
+  NoPlot(1);
+  NoPlot(2);
+  NoPlot(3);
+  NoPlot(4);
+  periodo := GraphicInterval;
+  if (CurrentBar > 0) and (Date = DataReferencia) and
+     ((periodo = 2) or (periodo = 5)) then
+  begin
+    teto := teto[1];
+    piso := piso[1];
+    contagem := contagem[1];
+    confirmou := confirmou[1];
+    if Date <> Date[1] then
+    begin
+      contagem := 0;
+      confirmou := False;
+    end
+    else
+    begin
+      minuto := TimeToMinutes(Time[1]);
+      if minuto = 540 then
+      begin
+        teto := High[1];
+        piso := Low[1];
+        contagem := 1;
+        confirmou := False;
+      end
+      else if (minuto > 540) and (minuto < 570) and
+              (minuto = 540 + contagem * periodo) then
+      begin
+        teto := Max(teto, High[1]);
+        piso := Min(piso, Low[1]);
+        contagem := contagem + 1;
+      end;
+      if (contagem * periodo = 30) and (teto > piso) and
+         (minuto >= 570) and (minuto + periodo <= 660) then
+      begin
+        Plot(teto);
+        Plot2(piso);
+        if not confirmou then
+        begin
+          if Close[1] > teto then
+          begin
+            confirmou := True;
+            gatilho := High[1] + MinPriceIncrement;
+            stop := teto - MinPriceIncrement;
+          end
+          else if Close[1] < piso then
+          begin
+            confirmou := True;
+            gatilho := Low[1] - MinPriceIncrement;
+            stop := piso + MinPriceIncrement;
+          end;
+          if confirmou then
+          begin
+            Plot3(gatilho);
+            Plot4(stop);
+            ConsoleLog("OR " + periodo + "m | candle " + Time[1] +
+                       " | faixa " + piso + " / " + teto +
+                       " | gatilho " + gatilho + " | stop " + stop);
+          end;
+        end;
+      end;
+    end;
+  end;
+end;

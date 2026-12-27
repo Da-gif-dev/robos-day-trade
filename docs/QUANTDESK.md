@@ -70,3 +70,9 @@ python -m daytrade_bot.desk_dashboard --report reports/meu-diagnostico.json --ht
 2. Conferir um adaptador de simulação de cada vez, começando pelo Profit quando houver editor, Replay e conta simulada acessíveis. Porta NTSL/MQL5 requer teste de paridade e reconciliação. Sem credenciais de operação real. [Benchmarking](BENCHMARK_QUANTDESK.md).
 3. Obter dados macro com relógio de divulgação e dados de fluxo com agressor verificável. Ampliar a grade de sensibilidade e o registro de tentativas antes de outra avaliação final. A confirmação exige amostra inédita, custos robustos, auditoria independente e forward simulado.
 4. Expandir na ordem WDO, Forex simulado, índices internacionais e cripto. Cada novo instrumento recebe sessão, custos, regras e validação próprios. Modelos de RL ficam condicionados à aprovação de baselines simples.
+
+## Primeira conferência no Editor do Profit
+
+O Profit Ultra Desktop 5.0.4.51 abriu com a licença de teste e a conta Simulador visível. O Editor compilou e salvou o indicador [QuantDesk_WIN_OR_Auditoria](../integrations/profit/QuantDesk_WIN_OR_Auditoria.ntsl). O indicador lê o candle anterior fechado e exige que a faixa das 09h às 09h30 esteja completa. Em M2 ou M5, registra a faixa, o gatilho e o stop do primeiro fechamento fora dela até 11h. A configuração padrão usa 28/11/2025. O indicador só plota valores e registra diagnósticos. A simulação de preenchimento, o risco e o P&L seguem no motor local.
+
+O Replay Desktop foi aberto. A conferência dos valores no Replay e a comparação com o motor local ficaram pendentes após a interrupção do controle da janela. Os 60 pregões de 2026 continuaram reservados. [Fluxo oficial de teste no Replay](https://ajuda.nelogica.com.br/hc/pt-br/articles/4403767553947-Testando-estrat%C3%A9gias-no-Replay-de-Mercado).
